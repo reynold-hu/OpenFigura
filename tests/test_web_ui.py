@@ -71,9 +71,13 @@ def test_web_studio_full_non_agent_workflow(studio, monkeypatch):
     base_url, tasks_root = studio
     registry.register("fake-studio-gen", _FakeGenBackend, "fake generator for web studio test")
 
-    # 1. Index HTML & health/system endpoints
+    # 1. Index HTML, logo static assets & health/system endpoints
     code, body, ctype = _http(base_url + "/")
     assert code == 200 and "text/html" in ctype and b"OpenFigura Local Studio" in body
+    code, logo_bytes, ltype = _http(base_url + "/static/logo-wordmark.png")
+    assert code == 200 and logo_bytes[:4] == b"\x89PNG" and "image/png" in ltype
+    code, _, _ = _http(base_url + "/static/../server.py")
+    assert code in {400, 404}
     code, body, _ = _http(base_url + "/api/health")
     assert code == 200 and json.loads(body)["ok"] is True
     code, body, _ = _http(base_url + "/api/system")

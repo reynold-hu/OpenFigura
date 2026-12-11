@@ -239,6 +239,18 @@ def make_handler(state: StudioState):
                     html = (STATIC_DIR / "index.html").read_bytes()
                     self._send_bytes(HTTPStatus.OK, html, "text/html; charset=utf-8")
                     return
+                if path.startswith("/static/"):
+                    fname = path[len("/static/"):]
+                    if not fname or Path(fname).name != fname or "/" in fname or "\\" in fname:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid static asset"})
+                        return
+                    asset = (STATIC_DIR / fname).resolve()
+                    if not asset.is_relative_to(STATIC_DIR.resolve()) or not asset.is_file():
+                        self._send_json(HTTPStatus.NOT_FOUND, {"error": f"static asset not found: {fname}"})
+                        return
+                    ctype = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"
+                    self._send_bytes(HTTPStatus.OK, asset.read_bytes(), ctype)
+                    return
                 if path == "/api/health":
                     self._send_json(HTTPStatus.OK, {"ok": True, "version": __version__})
                     return

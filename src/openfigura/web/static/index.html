@@ -1,243 +1,522 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>OpenFigura Local Studio</title>
+<link rel="icon" type="image/png" href="/static/logo-mark.png" />
 <style>
   :root {
-    --bg: #0c0f14;
-    --panel: #131822;
-    --panel-2: #19202e;
-    --border: #263144;
-    --text: #e6ecf5;
-    --muted: #8b9bb4;
-    --accent: #4f8cff;
-    --accent-2: #35c48b;
-    --warn: #f0b429;
-    --danger: #f05a5a;
-    --radius: 10px;
+    --canvas: #f5f7fa;
+    --surface: #ffffff;
+    --surface-subtle: #fafbfc;
+    --surface-ice: #eaf4fb;
+    --surface-ice-2: #d8ecf9;
+    --border: #e4e8ef;
+    --border-strong: #cfd6e2;
+    --text: #0f172a;
+    --text-2: #475569;
+    --muted: #7c8aa0;
+    --ink: #111318;
+    --ink-text: #ffffff;
+    --cyan: #0e86a8;
+    --cyan-bright: #1cb0d8;
+    --cyan-soft: rgba(14, 134, 168, 0.10);
+    --green: #0f9d6e;
+    --green-soft: rgba(15, 157, 110, 0.11);
+    --warn: #b7791f;
+    --warn-soft: rgba(214, 158, 46, 0.14);
+    --danger: #d13b4b;
+    --danger-soft: rgba(209, 59, 75, 0.10);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+    --code-bg: #f6f8fb;
+    --code-text: #1e293b;
+    --radius: 12px;
+    --radius-sm: 8px;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --serif: Georgia, "Noto Serif SC", "Songti SC", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
+  [data-theme="dark"] {
+    --canvas: #0b0e13;
+    --surface: #12161f;
+    --surface-subtle: #161b26;
+    --surface-ice: #102533;
+    --surface-ice-2: #143245;
+    --border: #232a38;
+    --border-strong: #313b4f;
+    --text: #eef2f8;
+    --text-2: #a8b5c8;
+    --muted: #76849b;
+    --ink: #eef2f8;
+    --ink-text: #0c0f14;
+    --cyan: #24b6dc;
+    --cyan-bright: #49cff2;
+    --cyan-soft: rgba(36, 182, 220, 0.14);
+    --green: #2cc990;
+    --green-soft: rgba(44, 201, 144, 0.14);
+    --warn: #eab308;
+    --warn-soft: rgba(234, 179, 8, 0.14);
+    --danger: #f26470;
+    --danger-soft: rgba(242, 100, 112, 0.14);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+    --code-bg: #0c1017;
+    --code-text: #cbd5e1;
+  }
+
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; }
+  html, body {
+    height: 100%; margin: 0; background: var(--canvas); color: var(--text);
+    font-family: var(--sans); font-size: 13px; -webkit-font-smoothing: antialiased;
+  }
   body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Subtle dot-grid texture for architectural cards */
+  .dot-bg {
+    background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+
+  /* ===================== Top Navbar ===================== */
   header {
-    height: 52px; padding: 0 16px; border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; background: var(--panel);
-    flex-shrink: 0;
+    height: 56px; padding: 0 18px; border-bottom: 1px solid var(--border);
+    background: var(--surface); display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-shrink: 0; z-index: 10;
   }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: .2px; }
-  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+  .nav-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .brand-logo {
+    display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text);
+    padding-right: 14px; border-right: 1px solid var(--border); flex-shrink: 0;
+  }
+  .brand-logo img { height: 28px; width: auto; display: block; transition: filter .15s; }
+  [data-theme="dark"] .brand-logo img { filter: invert(1) brightness(1.08); }
+  .brand-tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .4px;
+    padding: 2px 7px; border-radius: 999px; background: var(--surface-ice); color: var(--cyan);
+    border: 1px solid rgba(14, 134, 168, 0.22);
+  }
+
+  .top-tabs { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+  .top-tab {
+    border: 1px solid transparent; background: transparent; color: var(--text-2);
+    padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: .15s; white-space: nowrap;
+  }
+  .top-tab:hover { color: var(--text); background: var(--surface-subtle); }
+  .top-tab.active {
+    color: var(--text); font-weight: 600; background: var(--surface-subtle);
+    border-color: var(--border); box-shadow: var(--shadow-sm);
+  }
+
+  .nav-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
-    font-size: 11px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 500; border: 1px solid var(--border);
+    background: var(--surface-subtle); color: var(--text-2); white-space: nowrap;
   }
-  .pill.ok { color: var(--accent-2); border-color: rgba(53,196,139,.35); background: rgba(53,196,139,.08); }
-  .pill.warn { color: var(--warn); border-color: rgba(240,180,41,.35); background: rgba(240,180,41,.08); }
-  .pill.err { color: var(--danger); border-color: rgba(240,90,90,.35); background: rgba(240,90,90,.08); }
-  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  main { flex: 1; display: grid; grid-template-columns: 280px 1fr 350px; min-height: 0; }
-  aside, section { min-height: 0; overflow-y: auto; }
-  .left { border-right: 1px solid var(--border); background: var(--panel); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-  .center { display: flex; flex-direction: column; min-height: 0; background: #090c11; }
-  .right { border-left: 1px solid var(--border); background: var(--panel); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  @media (max-width: 1220px) {
+    .hide-compact { display: none !important; }
+  }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .pill.ok { color: var(--green); border-color: rgba(15,157,110,.28); background: var(--green-soft); }
+  .pill.ok .dot { background: var(--green); }
+  .pill.cyan { color: var(--cyan); border-color: rgba(14,134,168,.26); background: var(--cyan-soft); }
+  .pill.cyan .dot { background: var(--cyan); }
+  .pill.warn { color: var(--warn); border-color: rgba(183,121,31,.28); background: var(--warn-soft); }
+  .pill.warn .dot { background: var(--warn); }
+  .pill.err { color: var(--danger); border-color: rgba(209,59,75,.30); background: var(--danger-soft); }
+  .pill.err .dot { background: var(--danger); }
 
-  .card { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px; }
-  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .icon-btn {
+    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-2); font-size: 11.5px; font-weight: 500;
+    cursor: pointer; transition: .15s;
+  }
+  .icon-btn:hover { border-color: var(--border-strong); color: var(--text); }
 
+  /* ===================== 3-Column Studio Shell ===================== */
+  main { flex: 1; display: grid; grid-template-columns: minmax(220px, 246px) minmax(0, 1fr) minmax(295px, 330px); min-height: 0; }
+  aside, section { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; }
+
+  .left {
+    border-right: 1px solid var(--border); background: var(--surface-subtle);
+    padding: 14px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .center {
+    display: flex; flex-direction: column; min-height: 0; background: var(--canvas);
+    position: relative;
+  }
+  .right {
+    border-left: 1px solid var(--border); background: var(--surface);
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+
+  /* ===================== Cards & Step Tags ===================== */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 13px; box-shadow: var(--shadow-sm);
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .step-tag {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
+    color: var(--cyan); font-family: var(--mono); padding: 2px 8px; border-radius: 6px;
+    background: var(--surface-ice); border: 1px solid rgba(14,134,168,.18);
+  }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin: 0 0 8px; }
+  .card-sub { font-size: 11.5px; color: var(--muted); margin: -4px 0 10px; line-height: 1.45; }
+
+  /* Upload Dropzone */
   .dropzone {
-    border: 1.5px dashed var(--border); border-radius: var(--radius); padding: 14px 10px;
-    text-align: center; cursor: pointer; transition: .15s; background: rgba(79,140,255,.03);
+    display: block; border: 1.5px dashed var(--border-strong); border-radius: 10px;
+    padding: 16px 12px; text-align: center; cursor: pointer; transition: .15s;
+    background: linear-gradient(180deg, var(--surface-ice) 0%, var(--surface) 100%);
   }
-  .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: rgba(79,140,255,.09); }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--cyan); background: var(--surface-ice);
+    box-shadow: 0 0 0 3px var(--cyan-soft);
+  }
   .dropzone input { display: none; }
-  .preview-thumb { width: 100%; max-height: 120px; object-fit: contain; border-radius: 6px; margin-top: 8px; background: #0b0e14; display: none; }
+  .drop-title { font-weight: 600; color: var(--text); font-size: 12.5px; }
+  .drop-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .preview-thumb {
+    width: 100%; max-height: 116px; object-fit: contain; border-radius: 7px;
+    margin-top: 10px; background: var(--surface); border: 1px solid var(--border); display: none;
+  }
 
-  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
-  .field label { font-size: 11px; color: var(--muted); }
+  /* Forms & Buttons */
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+  .field label { font-size: 11px; font-weight: 500; color: var(--text-2); }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
   input, select, textarea {
-    width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
-    background: var(--bg); color: var(--text); font-family: inherit; font-size: 12px;
+    width: 100%; padding: 7px 9px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--surface-subtle);
+    color: var(--text); font-family: inherit; font-size: 12px; transition: .12s;
   }
-  textarea { resize: vertical; min-height: 54px; }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--cyan); background: var(--surface);
+    box-shadow: 0 0 0 3px var(--cyan-soft);
+  }
+  textarea { resize: vertical; min-height: 58px; }
+
   button {
-    cursor: pointer; padding: 7px 11px; border-radius: 7px; border: 1px solid var(--border);
-    background: var(--panel-2); color: var(--text); font-size: 12px; font-weight: 600; transition: .12s;
+    cursor: pointer; padding: 7px 12px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-size: 12px; font-weight: 600; font-family: inherit; transition: .13s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover { filter: brightness(1.08); }
-  button.good { background: var(--accent-2); border-color: var(--accent-2); color: #05160e; }
-  button.danger { background: rgba(240,90,90,.16); border-color: rgba(240,90,90,.5); color: #ffb3b3; }
+  button:hover { border-color: var(--border-strong); background: var(--surface-subtle); }
+  button.primary {
+    background: var(--ink); border-color: var(--ink); color: var(--ink-text);
+    box-shadow: var(--shadow-sm);
+  }
+  button.primary:hover { opacity: .9; }
+  button.cyan-btn {
+    background: var(--cyan); border-color: var(--cyan); color: #fff;
+  }
+  button.cyan-btn:hover { filter: brightness(1.06); }
+  button.good { background: var(--green); border-color: var(--green); color: #fff; }
+  button.danger { background: var(--danger-soft); border-color: rgba(209,59,75,.35); color: var(--danger); }
   button:disabled { opacity: .45; cursor: not-allowed; }
-  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn-row { display: flex; gap: 7px; flex-wrap: wrap; }
 
-  .task-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; }
+  /* Explorer Task List */
+  .explorer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); padding: 0 2px 6px;
+  }
+  .task-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; flex: 1; }
   .task-item {
-    padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
-    cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    padding: 9px 10px; border-radius: 9px; border: 1px solid transparent;
+    background: var(--surface); cursor: pointer; display: flex; flex-direction: column;
+    gap: 5px; transition: .13s; box-shadow: var(--shadow-sm);
   }
-  .task-item:hover { border-color: rgba(79,140,255,.55); }
-  .task-item.active { border-color: var(--accent); background: rgba(79,140,255,.12); }
-  .task-title { font-weight: 600; font-size: 12px; word-break: break-all; }
-  .task-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-
-  .tabs { display: flex; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--border); background: var(--panel); flex-shrink: 0; }
-  .tab {
-    padding: 7px 12px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0;
-    background: transparent; color: var(--muted); font-weight: 600; font-size: 12px;
+  .task-item:hover { border-color: var(--border-strong); }
+  .task-item.active {
+    border-color: var(--cyan); background: var(--surface-ice);
+    box-shadow: 0 0 0 2px var(--cyan-soft);
   }
-  .tab.active { background: #090c11; color: var(--text); border-color: var(--border); }
-  .right-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .right-tabs button { padding: 6px 4px; font-size: 11px; }
-  .right-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .task-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .task-title {
+    font-weight: 600; font-size: 12px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .task-meta {
+    font-size: 11px; color: var(--muted); font-family: var(--mono);
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
 
-  .pane { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
-  .pane.active { display: flex; flex-direction: column; gap: 10px; }
-  .viewport-wrap { position: relative; flex: 1; min-height: 360px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: radial-gradient(circle at 50% 35%, #1c2433 0%, #0a0d13 75%); }
+  /* ===================== Center Panes & Glacial 3D Stage ===================== */
+  .pane { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+  .pane.active { display: flex; flex-direction: column; gap: 14px; }
+
+  .stage-shell {
+    position: relative; flex: 1; min-height: 390px; border-radius: 16px;
+    padding: 10px; border: 1px solid rgba(14,134,168,.24);
+    background:
+      linear-gradient(90deg, rgba(255,255,255,.55) 14px, transparent 14px) 0 0 / 28px 28px,
+      linear-gradient(180deg, #cbe6f7 0%, #e7f4fc 48%, #d2eaf8 100%);
+    box-shadow: var(--shadow-md);
+    display: flex; flex-direction: column;
+  }
+  [data-theme="dark"] .stage-shell {
+    border-color: rgba(36,182,220,.28);
+    background:
+      radial-gradient(circle at 20% 20%, rgba(36,182,220,.14), transparent 45%),
+      linear-gradient(180deg, #0e1722 0%, #111824 100%);
+  }
+
+  .viewport-wrap {
+    position: relative; flex: 1; border-radius: 11px; overflow: hidden;
+    border: 1px solid var(--border);
+    background: radial-gradient(circle at 50% 35%, #232b3a 0%, #121620 78%);
+  }
+  .viewport-wrap.bg-ice {
+    background: radial-gradient(circle at 50% 35%, #ffffff 0%, #dbeefa 82%);
+  }
+  .viewport-wrap.bg-neutral {
+    background: #a6a6a6;
+  }
   canvas#gl { width: 100%; height: 100%; display: block; cursor: grab; }
   canvas#gl:active { cursor: grabbing; }
+
   .vp-toolbar {
-    position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between;
-    align-items: center; gap: 8px; pointer-events: none;
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    pointer-events: none; flex-wrap: wrap;
   }
   .vp-toolbar > * { pointer-events: auto; }
-  .vp-status {
-    position: absolute; bottom: 10px; left: 10px; background: rgba(12,15,20,.82); padding: 5px 9px;
-    border-radius: 6px; border: 1px solid var(--border); font-size: 11px; color: var(--muted); font-family: var(--mono);
+  .vp-pill-group {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px;
+    border-radius: 10px; background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px); border: 1px solid rgba(15, 23, 42, 0.10);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.10);
+    flex-wrap: wrap; max-width: 100%;
   }
-  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-  .gallery figure { margin: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .gallery img { width: 100%; height: 220px; object-fit: contain; background: #141923; display: block; }
-  .gallery figcaption { padding: 6px 8px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  [data-theme="dark"] .vp-pill-group {
+    background: rgba(18, 22, 31, 0.88); border-color: rgba(255, 255, 255, 0.10);
+  }
+  .vp-pill-group select, .vp-pill-group button {
+    padding: 3px 8px; font-size: 11px; border-radius: 7px; height: 26px; white-space: nowrap;
+  }
+  .vp-status {
+    position: absolute; bottom: 12px; left: 12px;
+    background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+    color: #0f172a; padding: 5px 11px; border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.10); font-size: 11px; font-family: var(--mono);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  }
+  [data-theme="dark"] .vp-status {
+    background: rgba(18, 22, 31, 0.88); color: #cbd5e1; border-color: rgba(255,255,255,.10);
+  }
+
+  /* Bottom Telemetry Cards (Riven cyan ring gauge + metric cards) */
+  .telemetry-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px;
+  }
+  .t-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+    padding: 10px 12px; box-shadow: var(--shadow-sm); display: flex;
+    flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+  }
+  .t-card.ring-card {
+    flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px;
+  }
+  .t-label { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .t-val { font-size: 16px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+  .t-sub { font-size: 11px; color: var(--text-2); }
+
+  /* Right Segmented Step Tabs */
+  .right-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 4px; border-radius: 10px; background: var(--surface-subtle);
+    border: 1px solid var(--border);
+  }
+  .right-tabs button {
+    padding: 6px 4px; font-size: 11px; border-radius: 7px; border-color: transparent;
+    background: transparent; color: var(--text-2); font-weight: 600;
+  }
+  .right-tabs button:hover { color: var(--text); background: var(--surface); }
+  .right-tabs button.active {
+    background: var(--surface); color: var(--text); border-color: var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+  .panel-section { display: none; flex-direction: column; gap: 11px; }
+  .panel-section.active { display: flex; }
+
+  /* Gallery & Ledger */
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .gallery figure {
+    margin: 0; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 11px; overflow: hidden; box-shadow: var(--shadow-sm);
+  }
+  .gallery img { width: 100%; height: 230px; object-fit: contain; background: #e8edf3; display: block; }
+  [data-theme="dark"] .gallery img { background: #141923; }
+  .gallery figcaption { padding: 7px 10px; font-size: 11px; color: var(--text-2); font-family: var(--mono); border-top: 1px solid var(--border); }
 
   pre.log {
-    margin: 0; padding: 9px; border-radius: 7px; background: #070a0f; border: 1px solid var(--border);
-    font-family: var(--mono); font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow-y: auto; color: #c7d5ec;
+    margin: 0; padding: 10px 11px; border-radius: 9px; background: var(--code-bg);
+    border: 1px solid var(--border); font-family: var(--mono); font-size: 11px;
+    white-space: pre-wrap; word-break: break-word; max-height: 250px; overflow-y: auto;
+    color: var(--code-text); line-height: 1.48;
   }
-  .ledger-row { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--panel); }
-  .ledger-head { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 11px; margin-bottom: 4px; }
-  .jobs-bar { padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); font-size: 11px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
-  .panel-section { display: none; flex-direction: column; gap: 10px; }
-  .panel-section.active { display: flex; }
-  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .metric { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 7px 8px; }
-  .metric .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
-  .metric .v { font-size: 14px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+  .ledger-row {
+    border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
+    background: var(--surface); box-shadow: var(--shadow-sm);
+  }
+  .ledger-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11.5px; margin-bottom: 6px;
+  }
+
+  /* Footer Jobs Bar */
+  .jobs-bar {
+    height: 32px; padding: 0 16px; border-top: 1px solid var(--border);
+    background: var(--surface); font-size: 11px; color: var(--text-2);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+  }
+  .job-indicator { display: inline-flex; align-items: center; gap: 7px; }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">
-    <span class="brand-dot"></span>
-    <span>OpenFigura Local Studio</span>
-    <span class="pill ok">100% 本地 · 零云上传 · 零积分</span>
+  <div class="nav-left">
+    <a class="brand-logo" href="/" title="OpenFigura Local Studio">
+      <img src="/static/logo-wordmark.png" alt="OpenFigura" />
+      <span class="brand-tag">STUDIO</span>
+    </a>
+    <nav class="top-tabs">
+      <button class="top-tab active" data-center="viewport">Workspace 3D</button>
+      <button class="top-tab" data-center="renders">中性四视图</button>
+      <button class="top-tab" data-center="compare">多候选对比</button>
+      <button class="top-tab" data-center="ledger">可审计账本</button>
+    </nav>
   </div>
-  <div class="header-right" id="sys-pills">
-    <span class="pill">正在探测本地环境…</span>
+  <div class="nav-right">
+    <span class="pill cyan hide-compact"><span class="dot"></span>100% 本地 · 零云上传</span>
+    <div id="sys-pills" style="display:flex;gap:6px;align-items:center">
+      <span class="pill">探测环境…</span>
+    </div>
+    <button class="icon-btn" id="btn-theme" title="切换明暗主题">碳黑模式</button>
   </div>
 </header>
 
 <main>
-  <!-- LEFT: Task Creation & Browser -->
+  <!-- LEFT: Explorer & New Asset -->
   <aside class="left">
-    <div class="card">
-      <h3>新建任务（图转 3D）</h3>
+    <div class="card dot-bg">
+      <div class="card-head">
+        <span class="step-tag">[ 01 ] NEW ASSET</span>
+        <span style="font-size:11px;color:var(--muted)">Image → 3D</span>
+      </div>
       <label class="dropzone" id="dropzone">
-        <div>拖放或点击选择参考图<br/><span style="color:var(--muted);font-size:11px">PNG / JPG / WebP · 仅保存在本地</span></div>
+        <div class="drop-title">拖放或选择参考图</div>
+        <div class="drop-sub">PNG / JPG / WebP · 仅暂存本地工作区</div>
         <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
         <img id="preview-thumb" class="preview-thumb" alt="preview" />
       </label>
-      <div class="field" style="margin-top:8px">
-        <label>任务名（可选，留空自动生成）</label>
-        <input id="new-task-name" placeholder="例如 hero-bust-01" />
+      <div class="field" style="margin-top:9px">
+        <label>任务名称（可选）</label>
+        <input id="new-task-name" placeholder="例如 dark-knight-v1" />
       </div>
       <button class="primary" id="btn-create-task" style="width:100%" disabled>创建任务并预检</button>
     </div>
 
-    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
-      <h3>
-        <span>本地任务列表</span>
-        <button id="btn-refresh" style="padding:2px 7px;font-size:11px">刷新</button>
-      </h3>
+    <div style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <div class="explorer-head">
+        <span>Explorer · 本地任务</span>
+        <button id="btn-refresh" style="padding:2px 8px;font-size:10.5px;border-radius:6px">刷新</button>
+      </div>
       <div class="task-list" id="task-list">
-        <div style="color:var(--muted);font-size:12px">暂无任务，请上传参考图创建。</div>
+        <div style="color:var(--muted);font-size:12px;padding:8px">暂无任务，请上传参考图创建。</div>
       </div>
     </div>
   </aside>
 
-  <!-- CENTER: 3D Viewport, Renders, Compare, Ledger -->
+  <!-- CENTER: Stage & Visual Inspection -->
   <section class="center">
-    <div class="tabs">
-      <button class="tab active" data-center="viewport">3D 视口 (离线 WebGL2)</button>
-      <button class="tab" data-center="renders">中性四视图</button>
-      <button class="tab" data-center="compare">多候选对比</button>
-      <button class="tab" data-center="ledger">可审计账本 (Ledger)</button>
-    </div>
-
     <div class="pane active" id="pane-viewport">
-      <div class="viewport-wrap">
-        <canvas id="gl"></canvas>
-        <div class="vp-toolbar">
-          <div class="btn-row">
-            <select id="artifact-select" style="width:auto;min-width:170px;background:rgba(12,15,20,.88)"></select>
-            <button id="btn-reset-cam">重置视角</button>
-            <button id="btn-wire">线框: 关</button>
-            <button id="btn-spin">旋转: 关</button>
+      <div class="stage-shell">
+        <div class="viewport-wrap" id="vp-wrap">
+          <canvas id="gl"></canvas>
+          <div class="vp-toolbar">
+            <div class="vp-pill-group">
+              <select id="artifact-select" style="width:auto;min-width:130px;max-width:175px"></select>
+              <button id="btn-reset-cam">重置</button>
+              <button id="btn-wire">线框</button>
+              <button id="btn-spin">转盘</button>
+              <button id="btn-stage-bg" title="切换视口背景">背景: 暗棚</button>
+            </div>
+            <div id="approval-badge" class="pill warn"><span class="dot"></span>visual_approval: pending</div>
           </div>
-          <div id="approval-badge" class="pill">visual_approval: pending</div>
+          <div class="vp-status" id="vp-status">未加载 GLB 模型</div>
         </div>
-        <div class="vp-status" id="vp-status">未加载 GLB 模型</div>
       </div>
-      <div class="metric-grid" id="quick-metrics"></div>
+
+      <div class="telemetry-grid" id="quick-metrics"></div>
     </div>
 
     <div class="pane" id="pane-renders">
-      <div class="btn-row" style="justify-content:space-between;align-items:center">
-        <span style="color:var(--muted)">所有美学与几何验收以 Blender 中性正交四视图为准</span>
-        <button id="btn-quick-render">渲染当前模型四视图</button>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px">
+        <div>
+          <strong style="font-size:13px">Blender 中性正交四视图</strong>
+          <div style="font-size:11.5px;color:var(--muted)">所有几何与材质验收以中性光影渲染为准，绝不依赖生成器美化预览。</div>
+        </div>
+        <button class="primary" id="btn-quick-render">渲染当前模型四视图</button>
       </div>
       <div class="gallery" id="render-gallery"></div>
     </div>
 
     <div class="pane" id="pane-compare">
       <div class="card">
-        <h3>选择至少两个候选 GLB 进行结构 + 图集统计 + 并排对比</h3>
-        <div id="compare-checks" class="btn-row" style="margin-bottom:8px"></div>
-        <button class="primary" id="btn-run-compare">运行 Compare</button>
+        <div class="card-head">
+          <span class="step-tag">COMPARE</span>
+          <span style="font-size:11.5px;color:var(--muted)">结构 + 贴图统计 + 并排对比图</span>
+        </div>
+        <div id="compare-checks" class="btn-row" style="margin-bottom:10px"></div>
+        <button class="primary" id="btn-run-compare">运行多候选对比</button>
       </div>
       <div class="gallery" id="compare-gallery"></div>
-      <pre class="log" id="compare-json">选择多个候选模型后点击运行。</pre>
+      <pre class="log" id="compare-json">选择至少 2 个候选 GLB 后点击运行。</pre>
     </div>
 
     <div class="pane" id="pane-ledger">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <span style="color:var(--muted)">provenance.json（只增不改 · 完整命令与 SHA-256 哈希）</span>
-        <span id="ledger-count" class="pill">0 entries</span>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px">
+        <div>
+          <strong style="font-size:13px">可审计溯源账本 (provenance.json)</strong>
+          <div style="font-size:11.5px;color:var(--muted)">只增不改 · 记录每一次命令、耗时、退出码与 SHA-256 字节哈希。</div>
+        </div>
+        <span id="ledger-count" class="pill cyan">0 entries</span>
       </div>
-      <div id="ledger-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div id="ledger-list" style="display:flex;flex-direction:column;gap:9px"></div>
     </div>
   </section>
 
-  <!-- RIGHT: Traditional Modeling Workbench Controls -->
+  <!-- RIGHT: Precision Pipeline Controls -->
   <aside class="right">
     <div class="right-tabs">
-      <button class="active" data-right="gen">生成</button>
-      <button data-right="mesh">游戏/网格</button>
-      <button data-right="print">打印/质检</button>
-      <button data-right="deliver">审批/导出</button>
+      <button class="active" data-right="gen">01 生成</button>
+      <button data-right="mesh">02 游戏</button>
+      <button data-right="print">03 打印</button>
+      <button data-right="deliver">04 交付</button>
     </div>
 
     <!-- Tab 1: Generate -->
     <div class="panel-section active" id="panel-gen">
       <div class="card">
-        <h3>图像转 3D（无需 Agent 驱动）</h3>
+        <div class="card-head">
+          <span class="step-tag">[ 01 ] GENERATE</span>
+          <span style="font-size:11px;color:var(--muted)">无需 Agent 驱动</span>
+        </div>
         <div class="field">
-          <label>生成后端</label>
+          <label>生成后端（本地开源模型）</label>
           <select id="gen-backend"><option value="pixal3d">pixal3d</option></select>
         </div>
         <div class="row">
@@ -245,30 +524,33 @@
           <div class="field"><label>分辨率 (res)</label><select id="gen-res"><option value="1024">1024</option><option value="512">512</option></select></div>
         </div>
         <div class="row">
-          <div class="field"><label>抠图 (matte)</label><select id="gen-matte"><option value="auto">auto</option><option value="off">off</option></select></div>
-          <div class="field"><label>贴图尺寸 (atlas)</label><select id="gen-atlas"><option value="2048">2048</option><option value="1024">1024</option><option value="4096">4096</option></select></div>
+          <div class="field"><label>自动抠图 (matte)</label><select id="gen-matte"><option value="auto">auto</option><option value="off">off</option></select></div>
+          <div class="field"><label>贴图图集 (atlas)</label><select id="gen-atlas"><option value="2048">2048</option><option value="1024">1024</option><option value="4096">4096</option></select></div>
         </div>
         <div class="row">
-          <div class="field"><label>步数 (steps, TripoSG/Hi3DGen)</label><input id="gen-steps" type="number" placeholder="默认 50" /></div>
+          <div class="field"><label>步数 (TripoSG/Hi3DGen)</label><input id="gen-steps" type="number" placeholder="默认 50" /></div>
           <div class="field"><label>CFG (guidance_scale)</label><input id="gen-cfg" type="number" step="0.5" placeholder="默认 7.0 / 3.0" /></div>
         </div>
-        <div class="btn-row">
-          <button id="btn-dry-run">Dry-Run 预演计划</button>
-          <button class="primary" id="btn-generate">开始本地生成</button>
+        <div class="btn-row" style="margin-top:4px">
+          <button id="btn-dry-run" style="flex:1">Dry-Run 预演</button>
+          <button class="primary" id="btn-generate" style="flex:1.25">开始本地生成</button>
         </div>
       </div>
-      <div class="card">
-        <h3>最近输出</h3>
-        <pre class="log" id="gen-output">等待操作…</pre>
+      <div class="card" style="flex:1;display:flex;flex-direction:column">
+        <div class="card-title">执行回执 / 预演计划</div>
+        <pre class="log" id="gen-output" style="flex:1">选择或创建任务后，可先点击 Dry-Run 预览计划，再执行本地生成。</pre>
       </div>
     </div>
 
     <!-- Tab 2: Game & Mesh -->
     <div class="panel-section" id="panel-mesh">
       <div class="card">
-        <h3>游戏资产预处理（Blender CPU）</h3>
+        <div class="card-head">
+          <span class="step-tag">[ 02 ] GAME &amp; MESH</span>
+          <span style="font-size:11px;color:var(--muted)">CPU-First</span>
+        </div>
         <div class="field">
-          <label>场景预算预设 (use_case)</label>
+          <label>场景面数预算预设 (use_case)</label>
           <select id="mesh-use-case">
             <option value="">不自动填充</option>
             <option value="game">game (20,000 tris)</option>
@@ -279,7 +561,7 @@
           </select>
         </div>
         <div class="field">
-          <label>操作 (operation)</label>
+          <label>网格操作 (operation)</label>
           <select id="mesh-op">
             <option value="optimize">optimize（减面 Decimate）</option>
             <option value="retopo">retopo（重拓扑 QuadriFlow / Instant Meshes）</option>
@@ -289,7 +571,7 @@
           </select>
         </div>
         <div class="field">
-          <label>网格后端 (retopo 可选 Instant Meshes 四边形重拓扑)</label>
+          <label>重拓扑后端</label>
           <select id="mesh-backend">
             <option value="blender-mesh-tools">blender-mesh-tools (Blender CPU)</option>
             <option value="instant-meshes">instant-meshes (BSD-3 Quad Retopo)</option>
@@ -297,26 +579,28 @@
         </div>
         <button class="primary" id="btn-mesh" style="width:100%">执行网格处理</button>
       </div>
+
       <div class="card">
-        <h3>游戏运行时压缩优化 (gltfpack MIT)</h3>
+        <div class="card-title">运行时打包优化 (gltfpack MIT)</div>
         <div class="row">
-          <div class="field"><label>meshopt 压缩</label><select id="pack-meshopt"><option value="false">关（保留未压缩拓扑校验）</option><option value="true">开 (-cc)</option></select></div>
+          <div class="field"><label>meshopt 压缩</label><select id="pack-meshopt"><option value="false">关（保留拓扑校验）</option><option value="true">开 (-cc)</option></select></div>
           <div class="field"><label>顶点量化</label><select id="pack-quantize"><option value="false">关 (-noq 保守)</option><option value="true">开</option></select></div>
         </div>
-        <div class="field"><label>可选简化比例 (留空不减面，受拓扑回归门禁保护)</label><input id="pack-ratio" type="number" step="0.05" min="0.05" max="1" placeholder="例如 0.5" /></div>
-        <button id="btn-pack" style="width:100%">运行 gltfpack 优化打包</button>
+        <div class="field"><label>可选简化比例（内置拓扑回归门禁）</label><input id="pack-ratio" type="number" step="0.05" min="0.05" max="1" placeholder="留空仅无损打包" /></div>
+        <button id="btn-pack" style="width:100%">运行 gltfpack 优化</button>
       </div>
+
       <div class="card">
-        <h3>原点对齐 & 中性渲染</h3>
+        <div class="card-title">原点对齐 &amp; 中性渲染</div>
         <div class="btn-row" style="margin-bottom:8px">
-          <button id="btn-pivot-ground">Pivot: 脚底归零 (ground)</button>
-          <button id="btn-pivot-center">Pivot: 几何居中 (center)</button>
+          <button id="btn-pivot-ground" style="flex:1">脚底归零</button>
+          <button id="btn-pivot-center" style="flex:1">几何居中</button>
         </div>
         <div class="row">
           <div class="field"><label>朝向修正 (facing)</label><select id="render-facing"><option value="180">180° (Pixal3D +Y)</option><option value="0">0°</option><option value="90">90°</option><option value="270">270°</option></select></div>
           <div class="field"><label>采样 (samples)</label><input id="render-samples" type="number" value="32" /></div>
         </div>
-        <button id="btn-render" style="width:100%">渲染中性多视图</button>
+        <button id="btn-render" style="width:100%">渲染中性四视图</button>
       </div>
       <pre class="log" id="mesh-output">等待操作…</pre>
     </div>
@@ -324,7 +608,10 @@
     <!-- Tab 3: 3D Print & QA -->
     <div class="panel-section" id="panel-print">
       <div class="card">
-        <h3>3D 打印检查（纯本地，只读不篡改）</h3>
+        <div class="card-head">
+          <span class="step-tag">[ 03 ] 3D PRINT QA</span>
+          <span style="font-size:11px;color:var(--muted)">纯本地只读</span>
+        </div>
         <div class="row3">
           <div class="field"><label>成型 X mm</label><input id="pc-bx" type="number" value="220" /></div>
           <div class="field"><label>成型 Y mm</label><input id="pc-by" type="number" value="220" /></div>
@@ -335,55 +622,61 @@
           <div class="field"><label>悬垂阈值 (°)</label><input id="pc-overhang" type="number" value="45" /></div>
         </div>
         <div class="btn-row">
-          <button id="btn-inspect">结构质检 Inspect</button>
-          <button class="primary" id="btn-print-check">打印检查 Print-Check</button>
+          <button id="btn-inspect" style="flex:1">结构质检 Inspect</button>
+          <button class="primary" id="btn-print-check" style="flex:1.2">打印检查 Print-Check</button>
         </div>
       </div>
+
       <div class="card">
-        <h3>Manifold 3D 打印水密修复 & 平面分件 (Apache-2.0)</h3>
+        <div class="card-title">Manifold 水密清理 &amp; 平面分件 (Apache-2.0)</div>
         <div class="row">
-          <div class="field"><label>切割轴 (split axis)</label><select id="pp-axis"><option value="auto">auto（最长轴）</option><option value="x">X 轴</option><option value="y">Y 轴</option><option value="z">Z 轴</option></select></div>
+          <div class="field"><label>切割轴 (axis)</label><select id="pp-axis"><option value="auto">auto（最长轴）</option><option value="x">X 轴</option><option value="y">Y 轴</option><option value="z">Z 轴</option></select></div>
           <div class="field"><label>切面偏移 (offset)</label><input id="pp-offset" placeholder="auto（中点）或数值" /></div>
         </div>
         <div class="btn-row">
-          <button id="btn-pp-watertight">水密实体清理 Watertight</button>
-          <button class="primary" id="btn-pp-split">平面切割分件 Split</button>
+          <button id="btn-pp-watertight" style="flex:1">水密清理</button>
+          <button class="cyan-btn" id="btn-pp-split" style="flex:1">平面分件 Split</button>
         </div>
       </div>
+
       <div class="card">
-        <h3>就绪评分 & 综合评估报告</h3>
+        <div class="card-title">就绪评分 &amp; 综合评估</div>
         <div class="field">
           <label>评分模板</label>
           <select id="score-profile"><option value="default">default（游戏/通用）</option><option value="print">print（3D 打印）</option></select>
         </div>
         <div class="btn-row">
-          <button id="btn-score">计算就绪分 Score</button>
-          <button id="btn-evaluate">完整评估 Evaluate</button>
+          <button id="btn-score" style="flex:1">就绪分 Score</button>
+          <button id="btn-evaluate" style="flex:1">完整评估 Evaluate</button>
         </div>
       </div>
       <pre class="log" id="print-output">等待操作…</pre>
     </div>
 
-    <!-- Tab 4: Human Review & Export / Publish -->
+    <!-- Tab 4: Human Review & Export -->
     <div class="panel-section" id="panel-deliver">
       <div class="card">
-        <h3>人工视觉审批（绝不自动审批）</h3>
+        <div class="card-head">
+          <span class="step-tag">[ 04 ] HUMAN REVIEW</span>
+          <span style="font-size:11px;color:var(--muted)">绝不自动审批</span>
+        </div>
         <div class="field"><label>审批人姓名 / Handle（必填）</label><input id="rev-name" placeholder="例如 Reynold Hu" /></div>
-        <div class="field"><label>验收备注</label><textarea id="rev-note" placeholder="记录挑选该候选的视觉依据…"></textarea></div>
+        <div class="field"><label>验收备注</label><textarea id="rev-note" placeholder="记录视觉检查与选种依据…"></textarea></div>
         <div class="btn-row">
-          <button class="good" id="btn-approve">批准 Approve</button>
-          <button class="danger" id="btn-reject">驳回 Reject</button>
+          <button class="good" id="btn-approve" style="flex:1">批准 Approve</button>
+          <button class="danger" id="btn-reject" style="flex:1">驳回 Reject</button>
         </div>
       </div>
+
       <div class="card">
-        <h3>多引擎 / 3D 打印导出与正式发布</h3>
+        <div class="card-title">多引擎 / 3D 打印导出与正式发布</div>
         <div class="row">
           <div class="field">
             <label>导出格式</label>
             <select id="exp-fmt">
               <option value="glb">GLB（通用）</option>
               <option value="fbx">FBX（游戏引擎）</option>
-              <option value="stl">STL（3D 打印切片）</option>
+              <option value="stl">STL（3D 打印）</option>
               <option value="obj">OBJ</option>
               <option value="usd">USD</option>
             </select>
@@ -399,10 +692,10 @@
             </select>
           </div>
         </div>
-        <div class="field"><label>输出子目录（相对任务目录，留空自动时间戳）</label><input id="exp-dest" placeholder="deliveries/game-export" /></div>
+        <div class="field"><label>输出子目录（相对任务目录，留空自动命名）</label><input id="exp-dest" placeholder="deliveries/game-export" /></div>
         <div class="btn-row">
-          <button id="btn-export">导出 Export</button>
-          <button class="primary" id="btn-publish">正式发布 Publish（需已批准）</button>
+          <button id="btn-export" style="flex:1">导出 Export</button>
+          <button class="primary" id="btn-publish" style="flex:1.2">正式发布 Publish</button>
         </div>
       </div>
       <pre class="log" id="deliver-output">等待操作…</pre>
@@ -411,8 +704,11 @@
 </main>
 
 <div class="jobs-bar">
-  <div id="job-status">就绪 · 可直接通过本界面操作，也可同时由 CLI / MCP Agent 协同调用同一账本。</div>
-  <div id="workspace-path" style="font-family:var(--mono)"></div>
+  <div class="job-indicator">
+    <span class="pulse-dot"></span>
+    <span id="job-status">就绪 · 与 CLI / MCP Agent 共享同一引擎与 provenance.json 账本</span>
+  </div>
+  <div id="workspace-path" style="font-family:var(--mono);color:var(--muted)"></div>
 </div>
 
 <script>
@@ -447,7 +743,7 @@ class OfflineGLBViewer {
         vec3 l1 = normalize(vec3(0.55, 0.75, 0.85));
         vec3 l2 = normalize(vec3(-0.7, 0.3, 0.4));
         vec3 l3 = normalize(vec3(0.1, 0.4, -0.9));
-        float d = 0.28 + 0.62*max(dot(n,l1),0.0) + 0.25*max(dot(n,l2),0.0) + 0.22*max(dot(n,l3),0.0);
+        float d = 0.30 + 0.62*max(dot(n,l1),0.0) + 0.25*max(dot(n,l2),0.0) + 0.22*max(dot(n,l3),0.0);
         vec3 base = uHasTex == 1 ? texture(uTex, vUv).rgb : uColor;
         outColor = vec4(base * min(d, 1.25), 1.0);
       }`;
@@ -488,7 +784,7 @@ class OfflineGLBViewer {
   }
   async loadGLB(url) {
     this.clear();
-    if (!this.gl) { this.statusEl.textContent = 'WebGL2 不可用，请切换到「中性四视图」查看'; return; }
+    if (!this.gl) { this.statusEl.textContent = 'WebGL2 不可用，请切换到「中性四视图」'; return; }
     this.statusEl.textContent = '正在加载 GLB…';
     const resp = await fetch(url);
     if (!resp.ok) { this.statusEl.textContent = 'GLB 加载失败: ' + resp.status; return; }
@@ -637,6 +933,12 @@ const $ = (id) => document.getElementById(id);
 let currentTask = null;
 let pendingUpload = null;
 let activeJobTimer = null;
+const stageModes = [
+  { cls: '', label: '背景: 暗棚' },
+  { cls: 'bg-ice', label: '背景: 冰蓝' },
+  { cls: 'bg-neutral', label: '背景: 中性灰' },
+];
+let stageModeIdx = 0;
 const viewer = new OfflineGLBViewer($('gl'), $('vp-status'));
 
 async function api(url, opts) {
@@ -645,34 +947,44 @@ async function api(url, opts) {
   if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
   return data;
 }
-
 function setOutput(id, obj) { $(id).textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); }
-
 function currentArtifact() { return $('artifact-select').value || 'model.glb'; }
+
+// Theme toggle (Light Editorial default <-> Carbon Dark)
+$('btn-theme').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = cur === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  $('btn-theme').textContent = next === 'light' ? '碳黑模式' : '浅色工作台';
+};
+$('btn-stage-bg').onclick = () => {
+  stageModeIdx = (stageModeIdx + 1) % stageModes.length;
+  const wrap = $('vp-wrap');
+  wrap.className = 'viewport-wrap ' + stageModes[stageModeIdx].cls;
+  $('btn-stage-bg').textContent = stageModes[stageModeIdx].label;
+};
 
 async function loadSystem() {
   const sys = await api('/api/system');
   $('workspace-path').textContent = sys.tasks_root;
-  const sc = sys.syscheck || {};
   const pix = sys.backends?.pixal3d?.available;
   const bld = sys.backends?.blender?.available;
   $('sys-pills').innerHTML = [
-    `<span class="pill ${pix ? 'ok' : 'warn'}">Pixal3D: ${pix ? 'ready' : 'unavailable'}</span>`,
-    `<span class="pill ${bld ? 'ok' : 'warn'}">Blender: ${bld ? 'ready' : 'missing'}</span>`,
-    `<span class="pill">${sc.os || ''} · v${sys.version}</span>`
+    `<span class="pill ${pix ? 'ok' : 'warn'}"><span class="dot"></span>Pixal3D ${pix ? 'Ready' : 'Off'}</span>`,
+    `<span class="pill ${bld ? 'ok' : 'warn'}"><span class="dot"></span>Blender ${bld ? 'Ready' : 'Off'}</span>`,
   ].join('');
   const genBackends = Object.entries(sys.backends || {})
     .filter(([k, v]) => v.kind === 'generate' && k !== 'unimate')
     .sort((a, b) => Number(b[1].available) - Number(a[1].available) || a[0].localeCompare(b[0]));
   $('gen-backend').innerHTML = genBackends.map(([k, v]) =>
-    `<option value="${k}">${k} (${v.available ? '可用' : '未配置'}) — ${v.hardware || 'cpu'}</option>`).join('');
+    `<option value="${k}">${k} (${v.available ? '可用' : '未配置'}) · ${v.hardware || 'cpu'}</option>`).join('');
 }
 
 async function loadTasks(selectId) {
   const data = await api('/api/tasks');
   const list = $('task-list');
   if (!data.tasks.length) {
-    list.innerHTML = '<div style="color:var(--muted);font-size:12px">暂无任务，请上传参考图创建。</div>';
+    list.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px">暂无任务，请上传参考图创建。</div>';
     return;
   }
   list.innerHTML = data.tasks.map(t => {
@@ -680,10 +992,13 @@ async function loadTasks(selectId) {
     const app = t.approval?.status || 'pending';
     const cls = app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : '';
     return `<div class="task-item ${active}" data-id="${t.task_id}">
-      <div class="task-title">${t.task_id}</div>
+      <div class="task-row-top">
+        <div class="task-title">${t.task_id}</div>
+        <span class="pill ${cls}" style="padding:1px 7px;font-size:10px">${app}</span>
+      </div>
       <div class="task-meta">
-        <span>${t.artifacts.length} GLB · ${t.triangles ? t.triangles.toLocaleString() + ' tris' : (t.last_step || 'new')}</span>
-        <span class="pill ${cls}" style="padding:1px 6px">${app}</span>
+        <span>${t.artifacts.length} GLB</span>
+        <span>${t.triangles ? t.triangles.toLocaleString() + ' tris' : (t.last_step || 'new')}</span>
       </div>
     </div>`;
   }).join('');
@@ -692,6 +1007,51 @@ async function loadTasks(selectId) {
   });
   const target = selectId || (currentTask ? currentTask.task_id : data.tasks[0].task_id);
   if (target && data.tasks.some(t => t.task_id === target)) await selectTask(target);
+}
+
+function renderTelemetry(task) {
+  const ins = task.inspect || {};
+  const sc = task.scorecard || {};
+  const pc = task.print_check || {};
+  const score = typeof sc.overall === 'number' ? sc.overall : null;
+  const r = 19, circ = 2 * Math.PI * r;
+  const pct = score !== null ? Math.max(0, Math.min(100, score)) : 0;
+  const dash = circ * (1 - pct / 100);
+  const ringSvg = `<svg width="48" height="48" viewBox="0 0 48 48" style="flex-shrink:0">
+    <circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--border)" stroke-width="4.5" />
+    <circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--cyan)" stroke-width="4.5"
+      stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dash.toFixed(1)}"
+      transform="rotate(-90 24 24)" />
+    <text x="24" y="27.5" text-anchor="middle" font-size="11.5" font-weight="700" font-family="ui-monospace,monospace" fill="var(--text)">${score !== null ? score : '—'}</text>
+  </svg>`;
+  $('quick-metrics').innerHTML = `
+    <div class="t-card ring-card">
+      ${ringSvg}
+      <div>
+        <div class="t-label">Readiness Score</div>
+        <div class="t-val" style="font-size:14px">${score !== null ? `${score} / 100` : '未运行'}</div>
+        <div class="t-sub">${sc.verdict || '点击 Score 计算'}</div>
+      </div>
+    </div>
+    <div class="t-card">
+      <div class="t-label">Triangles</div>
+      <div class="t-val">${ins.triangles ? ins.triangles.toLocaleString() : '—'}</div>
+      <div class="t-sub">${ins.has_uv ? 'UV · PBR OK' : '等待质检'}</div>
+    </div>
+    <div class="t-card">
+      <div class="t-label">GLB Inspect</div>
+      <div class="t-val" style="color:${ins.ok === true ? 'var(--green)' : ins.ok === false ? 'var(--danger)' : 'var(--muted)'}">
+        ${ins.ok === true ? '✓ PASS' : ins.ok === false ? '✗ FAIL' : '未运行'}
+      </div>
+      <div class="t-sub">${ins.meshes ? `${ins.meshes} mesh` : 'stdlib 结构校验'}</div>
+    </div>
+    <div class="t-card">
+      <div class="t-label">3D Print Check</div>
+      <div class="t-val" style="color:${pc.ok === true ? 'var(--green)' : pc.ok === false ? 'var(--warn)' : 'var(--muted)'}">
+        ${pc.ok === true ? '✓ READY' : pc.ok === false ? 'ISSUES' : '未运行'}
+      </div>
+      <div class="t-sub">${pc.stats ? `${pc.stats.shells} shell` : '水密/悬垂/体积'}</div>
+    </div>`;
 }
 
 async function selectTask(taskId) {
@@ -711,50 +1071,21 @@ async function selectTask(taskId) {
   }
   const app = currentTask.approval?.status || 'pending';
   const badge = $('approval-badge');
-  badge.textContent = `visual_approval: ${app}` + (currentTask.approval?.reviewer ? ` (${currentTask.approval.reviewer})` : '');
+  badge.innerHTML = `<span class="dot"></span>visual_approval: ${app}` + (currentTask.approval?.reviewer ? ` (${currentTask.approval.reviewer})` : '');
   badge.className = 'pill ' + (app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : 'warn');
 
-  const ins = currentTask.inspect || {};
-  const sc = currentTask.scorecard || {};
-  const pc = currentTask.print_check || {};
-  $('quick-metrics').innerHTML = [
-    ['Triangles', ins.triangles ? ins.triangles.toLocaleString() : '—'],
-    ['Inspect', ins.ok === true ? 'PASS' : ins.ok === false ? 'FAIL' : '未运行'],
-    ['Readiness Score', sc.overall !== undefined ? `${sc.overall}/100 (${sc.verdict})` : '未运行'],
-    ['Print Check', pc.ok === true ? 'PASS' : pc.ok === false ? 'ISSUES' : '未运行'],
-  ].map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  renderTelemetry(currentTask);
 
-  // Render gallery
   const gallery = $('render-gallery');
   const imgs = [
     ...currentTask.inputs.map(i => ({ label: i.relpath + ' (参考图)', url: `/api/tasks/${encodeURIComponent(taskId)}/files/${i.relpath}` })),
     ...currentTask.renders.map(r => ({ label: r, url: `/api/tasks/${encodeURIComponent(taskId)}/files/${r}` }))
   ];
   gallery.innerHTML = imgs.length ? imgs.map(i => `<figure><img src="${i.url}" /><figcaption>${i.label}</figcaption></figure>`).join('')
-    : '<div style="color:var(--muted)">暂无渲染图，点击上方「渲染当前模型四视图」生成。</div>';
+    : '<div style="color:var(--muted)">暂无渲染图，点击上方按钮生成 Blender 中性四视图。</div>';
 
-  async function runPrintPrep(operation) {
-  if (!needTask('print-output')) return;
-  try {
-    const offRaw = $('pp-offset').value.trim();
-    const params = {
-      axis: $('pp-axis').value,
-      offset: (!offRaw || offRaw === 'auto') ? 'auto' : Number(offRaw),
-      unit_scale_mm: Number($('pc-scale').value),
-    };
-    const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/print-prep`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ operation, artifact: currentArtifact(), params }),
-    });
-    pollJob(job, 'print-output');
-  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
-}
-$('btn-pp-watertight').onclick = () => runPrintPrep('watertight');
-$('btn-pp-split').onclick = () => runPrintPrep('split');
-
-// Compare checkboxes
   $('compare-checks').innerHTML = currentTask.artifacts.map(a =>
-    `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" class="cmp-cb" value="${a.name}" checked style="width:auto" />${a.name}</label>`
+    `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface-subtle)"><input type="checkbox" class="cmp-cb" value="${a.name}" checked style="width:auto" />${a.name}</label>`
   ).join('') || '<span style="color:var(--muted)">需要至少 2 个 GLB 产物才能对比。</span>';
   if (currentTask.compare) {
     setOutput('compare-json', currentTask.compare);
@@ -763,13 +1094,12 @@ $('btn-pp-split').onclick = () => runPrintPrep('split');
       `<figure><img src="/api/tasks/${encodeURIComponent(taskId)}/files/${f}" /><figcaption>${f}</figcaption></figure>`).join('');
   }
 
-  // Ledger
   const entries = currentTask.entries || [];
   $('ledger-count').textContent = `${entries.length} entries`;
   $('ledger-list').innerHTML = [...entries].reverse().map(e => {
     const t = e.utc ? new Date(e.utc * 1000).toLocaleString() : '';
     const st = e.status ? `<span class="pill ${e.status==='pass'?'ok':e.status==='fail'?'err':''}">${e.status}</span>` : '';
-    return `<div class="ledger-row"><div class="ledger-head"><strong>${e.step}</strong><span>${t} ${st}</span></div><pre class="log" style="max-height:140px">${JSON.stringify(e, null, 2)}</pre></div>`;
+    return `<div class="ledger-row"><div class="ledger-head"><strong>${e.step}</strong><span style="display:flex;align-items:center;gap:8px;color:var(--muted)">${t} ${st}</span></div><pre class="log" style="max-height:140px">${JSON.stringify(e, null, 2)}</pre></div>`;
   }).join('');
 }
 
@@ -794,9 +1124,9 @@ async function pollJob(job, outputId) {
   }, 1500);
 }
 
-// Tabs
-document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
-  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+// Navigation tabs
+document.querySelectorAll('.top-tab').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.top-tab').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
   $('pane-' + btn.dataset.center).classList.add('active');
@@ -815,10 +1145,10 @@ $('artifact-select').onchange = () => {
   }
 };
 $('btn-reset-cam').onclick = () => viewer.reset();
-$('btn-wire').onclick = () => { viewer.wireframe = !viewer.wireframe; $('btn-wire').textContent = '线框: ' + (viewer.wireframe ? '开' : '关'); };
-$('btn-spin').onclick = () => { viewer.spin = !viewer.spin; $('btn-spin').textContent = '旋转: ' + (viewer.spin ? '开' : '关'); };
+$('btn-wire').onclick = () => { viewer.wireframe = !viewer.wireframe; $('btn-wire').textContent = viewer.wireframe ? '线框: 开' : '线框'; };
+$('btn-spin').onclick = () => { viewer.spin = !viewer.spin; $('btn-spin').textContent = viewer.spin ? '转盘: 开' : '转盘'; };
 
-// File upload
+// Upload
 function handleFile(file) {
   if (!file) return;
   const reader = new FileReader();
@@ -840,8 +1170,7 @@ $('btn-create-task').onclick = async () => {
   if (!pendingUpload) return;
   try {
     const res = await api('/api/tasks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...pendingUpload, name: $('new-task-name').value || null }),
     });
     setOutput('gen-output', res.preflight);
@@ -943,7 +1272,7 @@ async function runRender() {
 $('btn-render').onclick = runRender;
 $('btn-quick-render').onclick = runRender;
 
-// Print / QA
+// Print / Manifold / QA
 $('btn-inspect').onclick = async () => {
   if (!needTask('print-output')) return;
   try {
@@ -973,6 +1302,25 @@ $('btn-print-check').onclick = async () => {
     await loadTasks(currentTask.task_id);
   } catch (e) { setOutput('print-output', '错误: ' + e.message); }
 };
+async function runPrintPrep(operation) {
+  if (!needTask('print-output')) return;
+  try {
+    const offRaw = $('pp-offset').value.trim();
+    const params = {
+      axis: $('pp-axis').value,
+      offset: (!offRaw || offRaw === 'auto') ? 'auto' : Number(offRaw),
+      unit_scale_mm: Number($('pc-scale').value),
+    };
+    const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/print-prep`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation, artifact: currentArtifact(), params }),
+    });
+    pollJob(job, 'print-output');
+  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
+}
+$('btn-pp-watertight').onclick = () => runPrintPrep('watertight');
+$('btn-pp-split').onclick = () => runPrintPrep('split');
+
 $('btn-score').onclick = async () => {
   if (!needTask('print-output')) return;
   try {
@@ -994,25 +1342,6 @@ $('btn-evaluate').onclick = async () => {
     pollJob(job, 'print-output');
   } catch (e) { setOutput('print-output', '错误: ' + e.message); }
 };
-
-async function runPrintPrep(operation) {
-  if (!needTask('print-output')) return;
-  try {
-    const offRaw = $('pp-offset').value.trim();
-    const params = {
-      axis: $('pp-axis').value,
-      offset: (!offRaw || offRaw === 'auto') ? 'auto' : Number(offRaw),
-      unit_scale_mm: Number($('pc-scale').value),
-    };
-    const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/print-prep`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ operation, artifact: currentArtifact(), params }),
-    });
-    pollJob(job, 'print-output');
-  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
-}
-$('btn-pp-watertight').onclick = () => runPrintPrep('watertight');
-$('btn-pp-split').onclick = () => runPrintPrep('split');
 
 // Compare
 $('btn-run-compare').onclick = async () => {
