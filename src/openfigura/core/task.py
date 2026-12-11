@@ -26,6 +26,8 @@ from typing import Any
 
 from .contracts import AssetRef
 
+PROVENANCE_SCHEMA_VERSION = 1
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -143,6 +145,7 @@ class Task:
 
     def _flush(self) -> None:
         payload = {
+            "schema_version": PROVENANCE_SCHEMA_VERSION,
             "task_id": self.id,
             "created_utc": self.created_utc,
             "openfigura_version": __import__("openfigura").__version__,

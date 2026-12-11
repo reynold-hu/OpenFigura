@@ -6,48 +6,20 @@ integrity check, not a quality check — quality is judged from renders.
 """
 from __future__ import annotations
 
-import json
 import struct
 from pathlib import Path
 
-GLB_MAGIC = 0x46546C67  # "glTF"
-CHUNK_JSON = 0x4E4F534A
-CHUNK_BIN = 0x004E4942
+from openfigura.core.glb_io import CHUNK_BIN, CHUNK_JSON, GLB_MAGIC, read_glb_json
 
 
 def gltf_document(path: Path) -> dict:
     """Parse a GLB container and return its JSON chunk (stdlib only)."""
-    data = Path(path).read_bytes()
-    if len(data) < 12:
-        raise ValueError("file too small to be a GLB")
-    magic, version, length = struct.unpack_from("<III", data, 0)
-    if magic != GLB_MAGIC:
-        raise ValueError(f"bad GLB magic 0x{magic:08x}")
-    off = 12
-    gltf = None
-    while off + 8 <= len(data):
-        clen, ctype = struct.unpack_from("<II", data, off)
-        payload = data[off + 8: off + 8 + clen]
-        if ctype == CHUNK_JSON:
-            gltf = json.loads(payload.decode("utf-8"))
-        off += 8 + clen
-    if gltf is None:
-        raise ValueError("no JSON chunk found")
-    return gltf
+    doc, _, _, _ = read_glb_json(path)
+    return doc
 
 
 def inspect_glb(path: Path) -> dict:
-    gltf = gltf_document(path)
-    data = Path(path).read_bytes()
-    version = struct.unpack_from("<I", data, 4)[0]
-    length = struct.unpack_from("<I", data, 8)[0]
-    off = 12
-    bin_size = 0
-    while off + 8 <= len(data):
-        clen, ctype = struct.unpack_from("<II", data, off)
-        if ctype == CHUNK_BIN:
-            bin_size = clen
-        off += 8 + clen
+    gltf, version, length, bin_size = read_glb_json(path)
 
     meshes = gltf.get("meshes", [])
     primitives = [p for m in meshes for p in m.get("primitives", [])]

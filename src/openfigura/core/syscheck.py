@@ -103,8 +103,8 @@ def check() -> dict:
         problems.append("no generation backend available: "
                         + (gen.get("reason") or "register one or set env vars"))
     if not backends.get("blender", {}).get("available"):
-        cautions.append("blender missing: generate works, but render/inspect "
-                        "quality gate cannot run (export stays allowed)")
+        cautions.append("blender missing: generate and stdlib inspect work, but neutral "
+                        "render quality gate cannot run (export stays allowed)")
     if mem_gb is not None and mem_gb < 8:
         problems.append(f"{mem_gb} GB RAM below the 8 GB hard floor")
     elif mem_gb is not None and mem_gb < 16:
@@ -116,12 +116,15 @@ def check() -> dict:
         cautions.append(f"{disk_gb} GB free disk: tight for weights plus task history")
 
     tier = "blocked" if problems else ("capable" if cautions else "ready")
+    cpu_core_ready = not any("RAM" in p or "disk" in p for p in problems)
     return {
         "os": f"{os_name} {platform.release()}", "arch": machine,
         "python": platform.python_version(),
         "memory_gb": mem_gb, "disk_free_gb": disk_gb,
         "gpus": _gpus() or "none detected (may exist undetected)",
         "backends": backends,
+        "cpu_core_ready": cpu_core_ready,
+        "generate_ready": bool(gen.get("available")),
         "verdict": tier, "problems": problems, "cautions": cautions,
         "floors": {"memory_hard_gb": 8, "memory_recommended_gb": 16,
                    "disk_free_hard_gb": 12, "disk_free_recommended_gb": 30,

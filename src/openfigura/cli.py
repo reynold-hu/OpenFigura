@@ -84,11 +84,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--name", default=None)
     p.set_defaults(func=_cmd_new)
 
-    p = sub.add_parser("generate", help="image -> textured GLB")
+    p = sub.add_parser("generate", help="image -> GLB (pixal3d / triposg / hi3dgen)")
     p.add_argument("task")
     p.add_argument("--backend", default="pixal3d")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--res", type=int, default=None)
+    p.add_argument("--steps", type=int, default=None,
+                   help="diffusion inference steps when supported by the backend (triposg/hi3dgen)")
+    p.add_argument("--guidance-scale", type=float, default=None,
+                   help="classifier-free guidance scale when supported (triposg/hi3dgen)")
+    p.add_argument("--faces", type=int, default=None,
+                   help="optional target face count when supported by the backend (triposg)")
+    p.add_argument("--matte", choices=["auto", "off"], default=None,
+                   help="alpha-matte preprocessing mode when supported by the backend")
+    p.add_argument("--atlas", type=int, default=None,
+                   help="texture atlas resolution when supported by the backend")
+    p.add_argument("--max-tokens", type=int, default=None,
+                   help="token budget override when supported by the backend")
+    p.add_argument("--timeout", type=float, default=None, dest="timeout_s",
+                   help="subprocess timeout in seconds (optional)")
     p.add_argument("--force", action="store_true",
                    help="proceed even if preflight reports errors (records the override)")
     p.add_argument("--dry-run", action="store_true",
@@ -241,8 +255,9 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=lambda a: _print(engine.score(
         Task.open(Path(a.task)), json.loads(_json_arg(a.params)), artifact=a.artifact)))
 
-    p = sub.add_parser("print-check", help="local printability report: topology, shells, build-volume fit "
-                       "(read-only; no wall-thickness or overhang claim)")
+    p = sub.add_parser("print-check", help="local printability report: topology, shells, overhang, "
+                       "bed-contact, build-volume fit, and optional PyMeshLab wall-thickness proxy "
+                       "(read-only; nothing is repaired)")
     p.add_argument("task")
     p.add_argument("--artifact", default="model.glb")
     p.add_argument("--params", default="{}",
@@ -275,11 +290,14 @@ def main(argv: list[str] | None = None) -> int:
         accept_nc_license=a.accept_nc_license,
         regions=json.loads(Path(a.regions).read_text(encoding="utf-8")) if a.regions else None)))
 
-    p = sub.add_parser("mesh", help="static mesh op in isolated Blender "
-                       "(segment/optimize/retopo/collision/uv)")
+    p = sub.add_parser("mesh", help="static mesh op in isolated process "
+                       "(segment/optimize/retopo/collision/uv; retopo supports instant-meshes)")
     p.add_argument("task")
     p.add_argument("--operation", required=True,
                    choices=["segment", "optimize", "retopo", "collision", "uv"])
+    p.add_argument("--backend", default="blender-mesh-tools",
+                   choices=["blender-mesh-tools", "instant-meshes"],
+                   help="mesh backend (instant-meshes supports operation=retopo)")
     p.add_argument("--params", default="{}", help="JSON object of operation parameters")
     p.add_argument("--artifact", default="model.glb")
     from openfigura.core.presets import USE_CASES
@@ -288,7 +306,30 @@ def main(argv: list[str] | None = None) -> int:
                         "budget when the params do not set them (resolved values are ledgered)")
     p.set_defaults(func=lambda a: _print(engine.mesh(
         Task.open(Path(a.task)), a.operation, json.loads(_json_arg(a.params)),
-        artifact=a.artifact, use_case=a.use_case)))
+        artifact=a.artifact, use_case=a.use_case, backend=a.backend)))
+
+    p = sub.add_parser("pack", help="game/WebGL GLB runtime optimization & meshopt packing "
+                       "via external gltfpack (MIT) with topology-regression guard")
+    p.add_argument("task")
+    p.add_argument("--artifact", default="model.glb")
+    p.add_argument("--params", default="{}",
+                   help="JSON object: simplify_ratio, simplify_error, meshopt (bool), "
+                        "quantize (bool), lock_border, attribute_weights, keep_names, "
+                        "keep_materials, keep_extras, allow_topology_regression (bool)")
+    p.set_defaults(func=lambda a: _print(engine.pack(
+        Task.open(Path(a.task)), json.loads(_json_arg(a.params)), artifact=a.artifact)))
+
+    p = sub.add_parser("print-prep", help="3D-printing watertight manifold cleanup or planar "
+                       "split-to-print via external manifold3d (Apache-2.0)")
+    p.add_argument("task")
+    p.add_argument("--operation", required=True, choices=["watertight", "split"])
+    p.add_argument("--artifact", default="model.glb")
+    p.add_argument("--params", default="{}",
+                   help="JSON object: axis (auto|x|y|z), offset (auto|float), "
+                        "weld_eps, unit_scale_mm, decompose_shells (bool)")
+    p.set_defaults(func=lambda a: _print(engine.print_prep(
+        Task.open(Path(a.task)), a.operation, json.loads(_json_arg(a.params)),
+        artifact=a.artifact)))
 
     p = sub.add_parser("presets", help="read use-case face budgets and each value's stated basis")
     p.set_defaults(func=lambda a: _print(engine.presets()))
@@ -373,7 +414,17 @@ def _cmd_new(args) -> None:
 
 
 def _cmd_generate(args) -> None:
-    params = {k: v for k, v in {"seed": args.seed, "res": args.res}.items() if v is not None}
+    params = {k: v for k, v in {
+        "seed": args.seed,
+        "res": args.res,
+        "steps": args.steps,
+        "guidance_scale": args.guidance_scale,
+        "faces": args.faces,
+        "matte": args.matte,
+        "atlas": args.atlas,
+        "max_tokens": args.max_tokens,
+        "timeout_s": args.timeout_s,
+    }.items() if v is not None}
     _print(engine.generate(Task.open(Path(args.task)), args.backend, params,
                            force=args.force, dry_run=args.dry_run))
 

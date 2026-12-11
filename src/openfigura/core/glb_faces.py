@@ -5,12 +5,13 @@ verified original-face mask and independently assess removed surfaces.
 """
 from copy import deepcopy
 import hashlib
-import json
 import math
 import os
 from pathlib import Path
 import struct
 import tempfile
+
+from openfigura.core.glb_io import pack_glb, read_glb
 
 
 def _uint(value):
@@ -20,22 +21,8 @@ def _uint(value):
 
 
 def _read(path):
-    data = Path(path).read_bytes()
-    if len(data) < 28 or struct.unpack_from('<III', data) != (0x46546C67, 2, len(data)):
-        raise ValueError('invalid GLB container')
-    chunks = []; offset = 12
-    while offset < len(data):
-        if offset+8 > len(data): raise ValueError('truncated GLB chunk')
-        length, kind = struct.unpack_from('<II', data, offset)
-        if length % 4 or offset+8+length > len(data): raise ValueError('invalid GLB chunk length')
-        chunks.append((kind, data[offset+8:offset+8+length])); offset += 8+length
-    if [kind for kind, _ in chunks] != [0x4E4F534A, 0x004E4942]:
-        raise ValueError('expected one JSON and one BIN chunk')
-    doc = json.loads(chunks[0][1]); blob = chunks[1][1]
-    buffers = doc.get('buffers', [])
-    if len(buffers) != 1 or buffers[0].get('uri') or _uint(buffers[0]['byteLength']) > len(blob):
-        raise ValueError('one embedded buffer required')
-    return data, doc, blob
+    doc, blob, raw = read_glb(Path(path), require_embedded_buffer=True, exact_chunks=True)
+    return raw, doc, blob
 
 
 def _indices(doc, blob, primitive):
@@ -103,11 +90,7 @@ def prune_faces(source, output, keep_faces, *, max_removed_fraction=.01):
         except (KeyError,IndexError,TypeError) as exc:
             raise ValueError('invalid source primitive or mask: '+str(exc)) from exc
     doc['buffers'][0]['byteLength'] = len(blob)
-    encoded = json.dumps(doc, separators=(',',':'), allow_nan=False).encode()
-    encoded += b' '*((-len(encoded))%4)
-    payload = (struct.pack('<III',0x46546C67,2,28+len(encoded)+len(blob))+
-               struct.pack('<II',len(encoded),0x4E4F534A)+encoded+
-               struct.pack('<II',len(blob),0x004E4942)+blob)
+    payload = pack_glb(doc, blob)
     output.parent.mkdir(parents=True,exist_ok=True)
     # Atomic publication without replacing a concurrently created output.
     with tempfile.NamedTemporaryFile(dir=output.parent,delete=False) as handle:

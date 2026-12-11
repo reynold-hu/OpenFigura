@@ -60,11 +60,12 @@ class UnimateBackend:
     kind = 'generate'
 
     def paths(self):
-        repo = Path(os.environ.get('OPENFIGURA_UNIMATE_HOME',
-                                   str(Path.home() / 'Desktop/Local/Opensource/UniMate')))
-        python = Path(os.environ.get('OPENFIGURA_UNIMATE_PYTHON', str(repo / 'env/bin/python')))
-        ckpt = Path(os.environ.get('OPENFIGURA_UNIMATE_CKPT',
-                                   str(repo / 'outputs/unimate_uniml3d_f60_v3')))
+        repo_env = os.environ.get('OPENFIGURA_UNIMATE_HOME', '').strip()
+        repo = Path(repo_env) if repo_env else None
+        py_env = os.environ.get('OPENFIGURA_UNIMATE_PYTHON', '').strip()
+        python = Path(py_env) if py_env else (repo / 'env/bin/python' if repo is not None else None)
+        ckpt_env = os.environ.get('OPENFIGURA_UNIMATE_CKPT', '').strip()
+        ckpt = Path(ckpt_env) if ckpt_env else (repo / 'outputs/unimate_uniml3d_f60_v3' if repo is not None else None)
         return repo, python, ckpt
 
     def blender_binary(self):
@@ -83,17 +84,17 @@ class UnimateBackend:
     def capabilities(self) -> Capabilities:
         repo, python, ckpt = self.paths()
         missing = []
-        if not (repo / 'unimate' / 'inference').is_dir():
+        if repo is None or not (repo / 'unimate' / 'inference').is_dir():
             missing.append('UniMate checkout (set OPENFIGURA_UNIMATE_HOME)')
-        if not python.is_file():
+        if python is None or not python.is_file():
             missing.append('python runtime (set OPENFIGURA_UNIMATE_PYTHON)')
-        if not (ckpt / 'config.json').is_file():
+        if ckpt is None or not (ckpt / 'config.json').is_file():
             missing.append('checkpoint dir (set OPENFIGURA_UNIMATE_CKPT)')
-        if not (ckpt / 'checkpoints').is_dir():
+        if ckpt is None or not (ckpt / 'checkpoints').is_dir():
             missing.append('checkpoint files')
         if not self.blender_binary():
             missing.append('Blender executable for mesh driving')
-        if not (repo / 'data_process/mesh_animation/animate_motion.py').is_file():
+        if repo is None or not (repo / 'data_process/mesh_animation/animate_motion.py').is_file():
             missing.append('UniMate animate_motion.py entry point')
         if missing:
             return Capabilities(False, hardware='cuda', reason='missing: ' + '; '.join(missing),
@@ -109,15 +110,17 @@ class UnimateBackend:
 
     def _notes(self):
         _, _, ckpt = self.paths()
-        return {'upstream': 'UniMate @ github.com/Friedrich-M/UniMate (MIT code)',
-                'weights_license': WEIGHTS_LICENSE,
-                'binary_version': 'ckpt=' + str(ckpt),
-                'opt_in': 'accept_nc_license must be passed explicitly per call',
-                'length': '60 frames @ 30 fps per clip (upstream config)',
-                'collision': 'upstream has no collision machinery; OpenFigura motion-gate decides pass',
-                'pipeline': 'selected Python: rig_preprocess -> inference.sample -> sample_manifest validation; detected Blender: animate_motion.py',
-                'drive_runtime': 'Blender uses its bundled Python and requires upstream animation dependencies; no conda activation or bare python shell calls.',
-                'drive_blender': 'OPENFIGURA_UNIMATE_BLENDER overrides the drive-step Blender (upstream pins bpy 4.0; Blender 4.4+ removed Action.fcurves)'}
+        notes = {'upstream': 'UniMate @ github.com/Friedrich-M/UniMate (MIT code)',
+                 'weights_license': WEIGHTS_LICENSE,
+                 'opt_in': 'accept_nc_license must be passed explicitly per call',
+                 'length': '60 frames @ 30 fps per clip (upstream config)',
+                 'collision': 'upstream has no collision machinery; OpenFigura motion-gate decides pass',
+                 'pipeline': 'selected Python: rig_preprocess -> inference.sample -> sample_manifest validation; detected Blender: animate_motion.py',
+                 'drive_runtime': 'Blender uses its bundled Python and requires upstream animation dependencies; no conda activation or bare python shell calls.',
+                 'drive_blender': 'OPENFIGURA_UNIMATE_BLENDER overrides the drive-step Blender (upstream pins bpy 4.0; Blender 4.4+ removed Action.fcurves)'}
+        if ckpt is not None:
+            notes['binary_version'] = 'ckpt=' + str(ckpt)
+        return notes
 
     def preflight_rig(self, path: Path) -> dict:
         return preflight_rig(path)

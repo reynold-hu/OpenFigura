@@ -52,11 +52,15 @@ evidence:
 
 ## v0.3 — the moat is the spec
 
-- [ ] provenance schema v1.0 (versioned, stable field contract)
-- [ ] backend conformance suite: any third-party backend runs one pytest
-      to declare compatibility
-- [ ] asset catalog format: batch tasks, cache by (input sha, backend,
-      params), CI-friendly
+- [x] `provenance.json` `schema_version: 1` field + modular `core/ops/*`
+      execution identity (editing one verb domain no longer invalidates
+      unrelated long-running stage caches) + SQLite v2 indexed `cache_key`
+- [x] Local task catalog & verified cross-task generation cache lookup
+      (`core/catalog.py`)
+- [ ] provenance schema v1.0 formal freeze + migration spec
+- [x] backend conformance suite: `tests/test_backend_conformance.py`
+      verifies every registered backend's Protocol, kind, honest capabilities,
+      JSON notes, and generation facing declarations.
 - [ ] progress streaming for long generations (MCP notifications)
 - [ ] cross-platform backend discovery: CUDA builds on Windows (RTX 4070
       class: 8 GB VRAM, Q8 path expected viable at res 1024), Linux CI;
@@ -97,11 +101,17 @@ evidence:
       license-verified, GPU-optional path. pyiqa (PolyForm Noncommercial) is
       rejected.
 
-## v0.4 — a face on the tool
+## v0.4 — a face on the tool (Local Web Studio)
 
-- [ ] localhost web UI (React): task browser, render gallery, ledger
-      viewer, one-click re-run. Read-only over the same engine — the UI
-      is another frontend, never a second implementation.
+- [x] Localhost Web Studio (`openfigura-ui` / `python -m openfigura.web`):
+      100% offline, zero-CDN workbench over the exact same `core/engine.py`.
+      Supports direct non-agent Image-to-3D generation (upload + preflight +
+      dry-run + async job runner), built-in offline WebGL2 GLB 3D viewport,
+      neutral 4-view gallery, multi-candidate compare, Game/Mesh presets,
+      3D Print checks, explicit human visual review, multi-format export, and
+      full `provenance.json` ledger viewer.
+- [ ] Web Studio phase 2: live log/progress streaming over SSE, rigging &
+      motion preview controls, and batch multi-seed generation queue.
 
 ## Explicit non-goals
 
@@ -163,13 +173,17 @@ re-proposal without new evidence.
       or running the backend. Exposes would-refuse (preflight/force) and
       unavailable backends honestly; wall time is reported as uncalibrated.
       2026-10-17, tests in `tests/test_engine.py`.
-- [ ] Split/color preview: split a GLB into parts by material/vertex-color
-      clustering and emit per-part files + assembly notes; connectors
-      (mortise/ball joints) stay out of scope until split is proven.
-- [ ] CUDA trials on the Windows RTX box: TripoSG (generation), Hi3DGen
-      (normal-bridging geometry) and TripoSF (watertight reconstruction).
-      Runbook: `docs/2026-10-17-gpu-trial-runbook.md`; all three are optional
-      accelerators and never required for the CPU-first core loop.
+- [x] Split/watertight 3D-print backend (`print-prep` / `figura_print_prep`
+      backed by optional external `manifold3d`, Apache-2.0): watertight cleanup
+      and planar split-to-print with per-part GLB hashes and assembly notes;
+      connectors stay out of scope.
+- [x] Game runtime packing (`pack` / `figura_pack` backed by optional external
+      `gltfpack`, MIT) with topology-regression guard + CPU quad-dominant
+      retopology (`mesh --operation retopo --backend instant-meshes`, BSD-3).
+- [x] Optional CUDA Image-to-3D backend adapters wired: `triposg` (MIT) and
+      `hi3dgen` (MIT, normal-bridging with persisted `model_normal.png`
+      evidence); live Windows RTX benchmark numbers remain pending external
+      runtime installation per `docs/2026-10-17-gpu-trial-runbook.md`.
 
 ## Independent integrations after 3DGenStudio review
 

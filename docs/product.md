@@ -2,9 +2,41 @@
 
 ## One sentence
 
-A local, free, inspectable replacement for the paid "upload your reference
-art to someone's cloud and get a GLB back" workflow — Tripo, Meshy, and
-friends.
+A local, free, inspectable **Image-to-3D and asset-production workbench** —
+for game assets, 3D printing, and AI agent pipelines — running entirely on
+your own machine without cloud uploads or per-credit billing.
+
+## Dual-surface positioning: one engine, three thin frontends
+
+OpenFigura is **both** an agent-callable tool layer and a direct human
+modeling workbench over one deterministic core (`openfigura-core`):
+
+1. **MCP Server (`openfigura-mcp`)** — for AI agents (Codex, opencode,
+   Claude Code) automating multi-step 3D production and regression checks.
+2. **CLI (`openfigura`)** — for shell scripts, batch sweeps, and CI.
+3. **Local Web Studio (`openfigura-ui`)** — for human creators who want
+   traditional, point-and-click Image-to-3D generation, offline 3D viewport
+   inspection, candidate comparison, Game/3D-Print processing, and explicit
+   visual approval *without needing an agent in the loop*.
+
+Every frontend calls the exact same `core/engine.py` verbs and writes to the
+same append-only `provenance.json` ledger. A task started in the Web Studio
+can be inspected or exported by an agent, and an agent-generated batch can be
+reviewed and approved visually in the Web Studio.
+
+## Target asset verticals
+
+- **High-quality Image-to-3D**: pluggable local open-source generators
+  (`pixal3d.cpp` today; multi-backend comparison via TripoSG / Hi3DGen /
+  Hunyuan3D next), with preflight quality gates and candidate comparison.
+- **Game-ready 3D assets**: use-case polycount budgets (`game` 20k,
+  `animation` 50k, `vr_ar` 20k), decimation/retopology, UV unwrap, high-to-low
+  normal/AO baking, ground/center pivot alignment, FBX engine presets
+  (Godot/Blender/Unity/Unreal), and experimental neural rigging/motion.
+- **3D Printing**: deterministic local `print-check` (watertight/open edges,
+  non-manifold detection, connected shells, overhang area, bed contact,
+  `unit_scale_mm` scaling, build-volume fit, optional wall-thickness proxy)
+  and STL/OBJ delivery.
 
 ## Why this exists
 
@@ -30,9 +62,13 @@ makes every claim re-runnable.
 
 ## Who it's for
 
-- Indie game developers who cannot (or will not) ship concept art to a
-  vendor's servers.
-- Agent users who want `figura_generate` to just work, honestly.
+- Indie game developers and 3D-printing makers who want a local workbench
+  that never uploads unreleased art to a vendor's servers.
+- Creators who want traditional visual Image-to-3D controls (upload, seed,
+  3D preview, optimize, print-check, approve, export) without mandatory AI
+  chat orchestration.
+- Agent users who want `figura_generate` and `figura_*` tools to just work,
+  honestly.
 - Teams that need asset reproducibility: same input + same seed + recorded
   command = same GLB, months later, in CI.
 

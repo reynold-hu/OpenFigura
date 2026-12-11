@@ -10,20 +10,15 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import struct
 from pathlib import Path
 
+from openfigura.core.glb_io import read_glb
+
 
 def _glb(path: Path) -> tuple[dict, bytes]:
-    data = Path(path).read_bytes()
-    if data[:4] != b'glTF':
-        raise ValueError('not a GLB')
-    json_length = struct.unpack('<I', data[12:16])[0]
-    doc = json.loads(data[20:20 + json_length])
-    bin_start = 20 + json_length
-    bin_length = struct.unpack('<I', data[bin_start:bin_start + 4])[0]
-    return doc, data[bin_start + 8:bin_start + 8 + bin_length]
+    doc, blob, _ = read_glb(path, require_embedded_buffer=False, exact_chunks=False)
+    return doc, blob
 
 
 def base_color_stats(path: Path) -> dict:

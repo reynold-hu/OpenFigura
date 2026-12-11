@@ -117,20 +117,23 @@ class BlenderBackend:
                "samples": samples, "facing_deg": facing_deg, "frame": frame,
                "views": {k: list(v) for k, v in chosen.items()}}
         cfg_path = None
-        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as f:
             json.dump(cfg, f)
             cfg_path = f.name
         start = time.monotonic()
-        proc = subprocess.run([binary, "-b", "--factory-startup", "--python-exit-code", "1", "--python-expr",
-                               _SCRIPT, "--", cfg_path],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
+        try:
+            proc = subprocess.run([binary, "-b", "--factory-startup", "--python-exit-code", "1", "--python-expr",
+                                   _SCRIPT, "--", cfg_path],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
+        finally:
+            if cfg_path is not None:
+                Path(cfg_path).unlink(missing_ok=True)
         result = base.CommandResult(argv=[binary, "-b", "--factory-startup", "--python-exit-code", "1",
                                           "--python-expr", "<render script>"],
                                     exit_code=proc.returncode,
                                     wall_seconds=round(time.monotonic() - start, 2),
                                     stdout_tail=(proc.stdout or "")[-4000:],
                                     stderr_tail=(proc.stderr or "")[-4000:])
-        Path(cfg_path).unlink(missing_ok=True)
         frames = sorted(p.name for p in Path(out_dir).glob("*.png"))
         return {"backend": self.id, **result.ledger(), "frames": frames}
 

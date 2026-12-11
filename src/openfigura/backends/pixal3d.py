@@ -102,7 +102,9 @@ class Pixal3DBackend:
         return Capabilities(True, hardware="metal-or-cuda-per-build",
                             notes={"runtime": str(runtime), "models": str(models),
                                    "platform": f"{sys.platform}-{_platform.machine()}",
-                                   "matte": self.matte_mode()})
+                                   "matte": self.matte_mode(),
+                                   "facing": "+Y",
+                                   "render_facing_deg": "180"})
 
     def build_command(self, input_png: Path, output_glb: Path,
                       params: dict) -> list[str]:

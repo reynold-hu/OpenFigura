@@ -9,7 +9,7 @@ opencode's opencode.json:
 Generation is intentionally NOT awaited inside a single tool call for long
 runs: `figura_generate` blocks (backends report their own wall time), and
 clients are expected to run it with generous timeouts. Progress streaming is
-a v0.2 item.
+a v0.3 item.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def build():
 
     app = _Server("openfigura")
 
-    @app.tool(description='Bake high-to-low tangent normals, AO and optional lighting-free albedo with CPU Blender. '
+    @app.tool(description='[core] Bake high-to-low tangent normals, AO and optional lighting-free albedo with CPU Blender. '
               'Static models before rigging; target must have UVs. Preserves sources and emits GLB/Blend/PNGs/report.')
     def figura_bake(task_root: str, source: str, artifact: str, resolution: int = 512,
                     samples: int = 16, maps: list[str] | None = None,
@@ -41,79 +41,88 @@ def build():
                             'maps': maps if maps is not None else ['normal','ao'],
                             'cage_extrusion': cage_extrusion, 'ray_distance': ray_distance})
 
-    @app.tool(description='Persist a workflow request for later execution. '
+    @app.tool(description='[core] Persist a workflow request for later execution. '
               'This foundation API does not start a backend or claim model generation.')
     def figura_workflow_submit(task_root: str, request: dict) -> dict:
         return engine.workflow_submit(Task.open(Path(task_root)), request)
 
-    @app.tool(description='Read persistent stage state and hash-linked asset references.')
+    @app.tool(description='[core] Read persistent stage state and hash-linked asset references.')
     def figura_workflow_status(task_root: str, stage_id: str | None = None) -> dict:
         return engine.workflow_status(Task.open(Path(task_root)), stage_id)
 
-    @app.tool(description='Cancel a queued workflow request; active processes are not killed.')
+    @app.tool(description='[core] Cancel a queued workflow request; active processes are not killed.')
     def figura_workflow_cancel(task_root: str, stage_id: str) -> dict:
         return engine.workflow_cancel(Task.open(Path(task_root)), stage_id)
 
-    @app.tool(description='Create a fresh attempt after failure or queued cancellation; preserve old evidence.')
+    @app.tool(description='[core] Create a fresh attempt after failure or queued cancellation; preserve old evidence.')
     def figura_workflow_resume(task_root: str, stage_id: str) -> dict:
         return engine.workflow_resume(Task.open(Path(task_root)), stage_id)
 
-    @app.tool(description="List generation/render backends and probe availability.")
+    @app.tool(description="[core] List generation/render backends and probe availability (including backend notes).")
     def figura_backends() -> dict:
         out = {}
         for bid, desc in registry.available().items():
             caps = registry.probe(bid)
             out[bid] = {"description": desc, "available": caps.available,
-                        "hardware": caps.hardware, "reason": caps.reason or None}
+                        "hardware": caps.hardware, "reason": caps.reason or None,
+                        "notes": caps.notes or None}
         return out
 
-    @app.tool(description="Create a task workspace and stage a reference image.")
+    @app.tool(description="[core] Create a task workspace and stage a reference image.")
     def figura_new_task(image_path: str, out_dir: str = "tasks",
                         name: str | None = None) -> dict:
         task = Task.create(Path(out_dir), name=name)
         digest = task.stage_input(Path(image_path))
         return {"task_root": str(task.root), "task_id": task.id, "input_sha256": digest}
 
-    @app.tool(description="Deterministic input-quality checks (resolution, alpha, "
+    @app.tool(description="[core] Deterministic input-quality checks (resolution, alpha, "
               "aspect, format). Run BEFORE figura_generate; errors mean generation "
               "would waste a long run. Warnings are advisory.")
     def figura_preflight(image_path: str, face: bool = False) -> dict:
         from openfigura.core.preflight import preflight
         return preflight(Path(image_path), face=face)
 
-    @app.tool(description="Environment self-check: OS/arch/RAM/disk/GPU probe, "
+    @app.tool(description="[core] Environment self-check: OS/arch/RAM/disk/GPU probe, "
               "backend availability, and a tiered verdict (ready/capable/blocked). "
               "Run once per machine before first generate.")
     def figura_syscheck() -> dict:
         from openfigura.core.syscheck import check
         return check()
 
-    @app.tool(description="Generate a textured GLB from the staged image. "
+    @app.tool(description="[core] Generate a 3D GLB from the staged image (pixal3d / triposg / hi3dgen). "
               "Runs preflight first and refuses on hard errors unless force=true. "
               "May take tens of minutes on CPU; report wall time honestly. "
               "dry_run=true returns the planned steps/budget and writes nothing.")
     def figura_generate(task_root: str, backend: str = "pixal3d",
                         seed: int | None = None, res: int | None = None,
+                        steps: int | None = None, guidance_scale: float | None = None,
+                        faces: int | None = None,
+                        matte: str | None = None, atlas: int | None = None,
+                        max_tokens: int | None = None, timeout_s: float | None = None,
                         force: bool = False, dry_run: bool = False) -> dict:
-        params = {k: v for k, v in {"seed": seed, "res": res}.items() if v is not None}
+        params = {k: v for k, v in {
+            "seed": seed, "res": res, "steps": steps, "guidance_scale": guidance_scale,
+            "faces": faces, "matte": matte, "atlas": atlas,
+            "max_tokens": max_tokens, "timeout_s": timeout_s,
+        }.items() if v is not None}
         return engine.generate(Task.open(Path(task_root)), backend, params,
                                force=force, dry_run=dry_run)
 
-    @app.tool(description="Native Godot humanoid motion transfer plus Blender IK/contact gate. "
+    @app.tool(description="[experimental] Native Godot humanoid motion transfer plus Blender IK/contact gate. "
               "Requires skinned GLBs with matching bone names and Mixamo hand chains. "
               "Produces model-animated.glb only after integer-frame regional checks; no full cloth guarantee.")
     def figura_retarget(task_root: str, animation: str, artifact: str = "model-autorig.glb",
                        frames: int = 31, fps: int = 24) -> dict:
         return engine.retarget(Task.open(Path(task_root)),Path(animation),artifact,frames,fps)
 
-    @app.tool(description="External neural humanoid skeleton and skin prediction; no manual coordinates. "
+    @app.tool(description="[experimental] External neural humanoid skeleton and skin prediction; no manual coordinates. "
               "Produces a separate static model-autorig.glb/.blend. "
               "MIA runtime/checkpoints required; no motion synthesis or automatic collision repair.")
     def figura_autorig(task_root: str, backend: str = "mia", device: str = "cpu",
                       seed: int = 42, query_chunk: int = 8192, artifact: str = "model.glb") -> dict:
         return engine.autorig(Task.open(Path(task_root)),backend,device,seed,query_chunk,artifact)
 
-    @app.tool(description="Experimental basic-human Rigify binding from explicit bone calibration. "
+    @app.tool(description="[experimental] Experimental basic-human Rigify binding from explicit bone calibration. "
               "Preserves original and emits model-rigged.glb/.blend. "
               "Automatic skinning fails explicitly; capsule is an opt-in approximate method. "
               "No finger repair or finger chains.")
@@ -122,7 +131,7 @@ def build():
         return engine.rig(Task.open(Path(task_root)), Path(calibration),
                           skin_method=skin_method, artifact=artifact)
 
-    @app.tool(description="MediaPipe FaceLandmarker (Tasks API, Apache-2.0 model) on a staged "
+    @app.tool(description="[experimental] MediaPipe FaceLandmarker (Tasks API, Apache-2.0 model) on a staged "
               "input image: 478 landmarks + blendshapes to face-landmarks.json. Honest limits: "
               "stylized or profile references may detect zero faces and that is recorded, "
               "never retried silently. The model asset is user-fetched; its SHA-256 is required "
@@ -130,7 +139,7 @@ def build():
     def figura_face_landmarks(task_root: str, image: str | None = None) -> dict:
         return engine.face_landmarks(Task.open(Path(task_root)), image=image)
 
-    @app.tool(description="Rasterise the facial oval from face-landmarks.json into an ROI mask "
+    @app.tool(description="[experimental] Rasterise the facial oval from face-landmarks.json into an ROI mask "
               "PNG sized to the reference image; feed it to figura_refine_texture roi_mask to keep "
               "hair/clothing pixels out of face projections. Does not repair geometry.")
     def figura_face_mask(task_root: str, image: str | None = None,
@@ -138,7 +147,7 @@ def build():
         return engine.face_mask(Task.open(Path(task_root)), image=image,
                                 output=output, expand=expand)
 
-    @app.tool(description="Rank the 52 ARKit-style blendshape scores already produced by "
+    @app.tool(description="[experimental] Rank the 52 ARKit-style blendshape scores already produced by "
               "figura_face_landmarks into face-expression-report.json. Pure bookkeeping: "
               "no new inference, no morph-target wiring yet.")
     def figura_face_expression_report(task_root: str, image: str | None = None,
@@ -146,7 +155,7 @@ def build():
         return engine.face_expression_report(Task.open(Path(task_root)), image=image,
                                              min_score=min_score)
 
-    @app.tool(description="Landmark registration of the CC0 MakeHuman face units onto a "
+    @app.tool(description="[experimental] Landmark registration of the CC0 MakeHuman face units onto a "
               "character: render landmarks + recorded orthographic camera + Umeyama fit. "
               "Built-in acceptance gate: the jawOpen field must concentrate on the head band "
               "(mean height fraction >= 0.75) or the alignment is refused and recorded.")
@@ -154,7 +163,7 @@ def build():
                                 view: str = "front") -> dict:
         return engine.expression_align(Task.open(Path(task_root)), artifact=artifact, view=view)
 
-    @app.tool(description="Write ARKit-named morph targets (real, individually scrubable in "
+    @app.tool(description="[experimental] Write ARKit-named morph targets (real, individually scrubable in "
               "any DCC) onto the character from the registered CC0 face units, weighted by the "
               "reference blendshape scores. Needs expression_align first; output GLB is "
               "verified to carry exactly the channel count as morph primitives.")
@@ -164,7 +173,7 @@ def build():
         return engine.expressions(Task.open(Path(task_root)), artifact=artifact,
                                   output=output, min_score=min_score, intensity=intensity)
 
-    @app.tool(description="Project the model's head band (top of the Z extent) into its "
+    @app.tool(description="[experimental] Project the model's head band (top of the Z extent) into its "
               "calibrated generation view and write the convex silhouette as an ROI mask PNG. "
               "This is the stylized-character path where MediaPipe finds no face; feed the mask "
               "to figura_refine_texture roi_mask so only the head is repainted. Geometry unchanged.")
@@ -174,7 +183,7 @@ def build():
         return engine.head_roi(Task.open(Path(task_root)), artifact=artifact, views=views,
                                output=output, head_fraction=head_fraction, expand=expand)
 
-    @app.tool(description="Project calibrated RGBA reference pixels onto BaseColor. "
+    @app.tool(description="[experimental] Project calibrated RGBA reference pixels onto BaseColor. "
               "Preserves original model; produces model-refined.glb and a trust map. "
               "Does not fix geometry or recover physically correct albedo.")
     def figura_refine_texture(task_root: str, views_dir: str,
@@ -183,7 +192,7 @@ def build():
         return engine.refine_texture(Task.open(Path(task_root)), Path(views_dir),
                                      Path(roi_mask) if roi_mask else None, strength)
 
-    @app.tool(description="Render neutral multi-view frames (front/side/back/3-4) "
+    @app.tool(description="[core] Render neutral multi-view frames (front/side/back/3-4) "
               "with headless Blender. Use facing=180 if the model front points +Y.")
     def figura_render(task_root: str, views: list[str] | None = None,
                       samples: int = 32, facing: int = 0,
@@ -191,19 +200,19 @@ def build():
         return engine.render(Task.open(Path(task_root)), views=views,
                              samples=samples, facing_deg=facing, artifact=artifact, frame=frame)
 
-    @app.tool(description="Structural GLB integrity report: meshes, triangles, "
+    @app.tool(description="[core] Structural GLB integrity report: meshes, triangles, "
               "attributes, PBR texture references.")
     def figura_inspect(task_root: str, artifact: str = "model.glb") -> dict:
         return engine.inspect(Task.open(Path(task_root)), artifact=artifact)
 
-    @app.tool(description="Final evaluation report: readiness scorecard plus optional "
+    @app.tool(description="[core] Final evaluation report: readiness scorecard plus optional "
               "Khronos glTF-Validator and trimesh external checks. Writes evaluation.json "
               "and evaluation-report.md for a human; aesthetics stay pending with the rubric.")
     def figura_evaluate(task_root: str, params: dict | None = None,
                         artifact: str = "model.glb") -> dict:
         return engine.evaluate(Task.open(Path(task_root)), params, artifact=artifact)
 
-    @app.tool(description="Preliminary asset readiness scorecard: evidence completeness, "
+    @app.tool(description="[core] Preliminary asset readiness scorecard: evidence completeness, "
               "structure, input preflight, topology and delivery are scored 0-100 with "
               "transparent formulas. Never a visual quality verdict; aesthetics stay with "
               "the human rubric (docs/2026-10-17-face-quality-rubric.md).")
@@ -211,7 +220,7 @@ def build():
                      artifact: str = "model.glb") -> dict:
         return engine.score(Task.open(Path(task_root)), params, artifact=artifact)
 
-    @app.tool(description="Local printability report for a GLB: open boundary edges, "
+    @app.tool(description="[core] Local printability report for a GLB: open boundary edges, "
               "non-manifold edges, degenerate/duplicate faces, connected shells, overhang "
               "and bed-contact areas, and an optional build-volume fit. Wall thickness is "
               "an optional CPU proxy via OPENFIGURA_PYMESHLAB_PYTHON; without it the "
@@ -221,15 +230,15 @@ def build():
         return engine.print_check(Task.open(Path(task_root)), params,
                                   artifact=artifact)
 
-    @app.tool(description='Read-only skin weight diagnostics with explicit config families and pairs. Successful execution does not accept skin, deformation or collision quality.')
+    @app.tool(description='[core] Read-only skin weight diagnostics with explicit config families and pairs. Successful execution does not accept skin, deformation or collision quality.')
     def figura_skin_check(task_root: str, config: dict, artifact: str = 'model.glb') -> dict:
         return engine.skin_check(Task.open(Path(task_root)),config,artifact)
 
-    @app.tool(description='Fixed bone deformation diagnostics with full frames, peak tracked-region closeups and diagnostic blend. Explicit probes/bones/track_groups required. No skin or collision acceptance.')
+    @app.tool(description='[core] Fixed bone deformation diagnostics with full frames, peak tracked-region closeups and diagnostic blend. Explicit probes/bones/track_groups required. No skin or collision acceptance.')
     def figura_skin_probe(task_root: str, config: dict, artifact: str = 'model.glb') -> dict:
         return engine.skin_probe(Task.open(Path(task_root)),config,artifact)
 
-    @app.tool(description="Export verified artifacts + provenance to a delivery "
+    @app.tool(description="[core] Export verified artifacts + provenance to a delivery "
               "folder. Refuses if inspection reported problems. format 'glb' is "
               "stdlib; 'fbx'/'obj'/'stl'/'usd' convert the verified snapshot in an "
               "isolated Blender and ship a machine report naming what each format drops. "
@@ -241,7 +250,7 @@ def build():
         return engine.export(Task.open(Path(task_root)), Path(dest), fmt=format,
                              artifact=artifact, options=options)
 
-    @app.tool(description="Record a human visual verdict (approved/rejected) pinned to "
+    @app.tool(description="[core] Record a human visual verdict (approved/rejected) pinned to "
               "the artifact's SHA-256. reviewer is a required human name/handle stored "
               "verbatim; the runner never infers approval. Refuses to overwrite an "
               "existing review.")
@@ -250,21 +259,21 @@ def build():
         return engine.review(Task.open(Path(task_root)), verdict, reviewer,
                              note=note, artifact=artifact)
 
-    @app.tool(description="Deliver an approved artifact. Requires a recorded human "
+    @app.tool(description="[core] Deliver an approved artifact. Requires a recorded human "
               "review with verdict 'approved' and a matching SHA-256; refuses to "
               "overwrite an existing published delivery. The manifest records the "
               "approval and the publish event.")
     def figura_publish(task_root: str, dest: str, artifact: str = "model.glb") -> dict:
         return engine.publish(Task.open(Path(task_root)), Path(dest), artifact=artifact)
 
-    @app.tool(description="Compare two or more candidate GLBs structurally (SHA-256, "
+    @app.tool(description="[core] Compare two or more candidate GLBs structurally (SHA-256, "
               "bytes, inspection fields) and, when Pillow and matching renders exist, "
               "compose side-by-side PNGs. Writes compare.json; read-only otherwise.")
     def figura_compare(task_root: str, artifacts: list[str],
                        views: list[str] | None = None) -> dict:
         return engine.compare(Task.open(Path(task_root)), artifacts, views=views)
 
-    @app.tool(description="Skeleton and skin-weight transfer from a rigged GLB onto a "
+    @app.tool(description="[experimental] Skeleton and skin-weight transfer from a rigged GLB onto a "
               "matching static GLB of the same character (isolated Blender; rest-pose "
               "nearest-surface barycentric blend, top-N influences). Refuses non-overlap "
               "poses and never touches inputs; output is model-<stem>-transferred.glb plus "
@@ -274,30 +283,46 @@ def build():
         return engine.transfer_rig(Task.open(Path(task_root)), source, artifact=artifact,
                                    params=params)
 
-    @app.tool(description="Static mesh operation in an isolated Blender process: "
-              "segment | optimize (decimate) | retopo (QuadriFlow) | collision (convex hulls) | uv "
-              "(smart project). Preserves the source, emits <stem>-<operation>.glb plus a machine "
-              "report. Retopo/UV replace topology or UVs: texture rebake required, no bake here. "
+    @app.tool(description="[core] Static mesh operation in an isolated process: "
+              "segment (topology connected components only; measured not semantic parts) | optimize (decimate) | "
+              "retopo (Blender QuadriFlow or backend='instant-meshes' BSD-3 quad retopo) | collision (convex hulls) | uv "
+              "(smart project). Preserves the source, emits <stem>-<operation>.glb plus a machine report. "
+              "Retopo/UV replace topology or UVs: texture rebake required, no bake here. "
               "use_case fills retopo target_faces / optimize ratio from a named budget "
               "(see figura_presets) only when params leave them unset; resolved values are ledgered.")
     def figura_mesh(task_root: str, operation: str, params: dict | None = None,
-                    artifact: str = "model.glb", use_case: str | None = None) -> dict:
+                    artifact: str = "model.glb", use_case: str | None = None,
+                    backend: str = "blender-mesh-tools") -> dict:
         return engine.mesh(Task.open(Path(task_root)), operation, params,
-                           artifact=artifact, use_case=use_case)
+                           artifact=artifact, use_case=use_case, backend=backend)
 
-    @app.tool(description="Read the use-case default table (game/animation/print/vr_ar/"
+    @app.tool(description="[core] Game/WebGL GLB runtime optimization & optional meshopt packing via "
+              "external gltfpack (MIT). Preserves source, emits <stem>-packed.glb + machine report, "
+              "and refuses topology regressions unless allow_topology_regression=True is passed explicitly.")
+    def figura_pack(task_root: str, params: dict | None = None,
+                    artifact: str = "model.glb") -> dict:
+        return engine.pack(Task.open(Path(task_root)), params, artifact=artifact)
+
+    @app.tool(description="[core] 3D-printing watertight manifold cleanup (operation='watertight') or "
+              "planar split-to-print (operation='split') via external manifold3d (Apache-2.0). "
+              "Preserves source, validates output printability, and writes per-part metrics & assembly notes.")
+    def figura_print_prep(task_root: str, operation: str, params: dict | None = None,
+                          artifact: str = "model.glb") -> dict:
+        return engine.print_prep(Task.open(Path(task_root)), operation, params, artifact=artifact)
+
+    @app.tool(description="[core] Read the use-case default table (game/animation/print/vr_ar/"
               "product_display/general) with each budget's stated basis and the operations "
               "that apply it. Data only: nothing executes.")
     def figura_presets() -> dict:
         return engine.presets()
 
-    @app.tool(description='Rebase a static GLB to ground (feet at glTF Y=0) or bounding-box centre. '
+    @app.tool(description='[core] Rebase a static GLB to ground (feet at glTF Y=0) or bounding-box centre. '
               'Preserves original geometry/UV/normal/material bytes through a root translation. '
               'Run before rigging; skin, animation, morph and unsupported scene layouts are refused.')
     def figura_pivot(task_root: str, mode: str = 'ground', artifact: str = 'model.glb') -> dict:
         return engine.pivot(Task.open(Path(task_root)),mode,artifact)
 
-    @app.tool(description="Text-to-motion on a rigged GLB via an external generator "
+    @app.tool(description="[nc-gated][experimental] Text-to-motion on a rigged GLB via an external generator "
               "(backend 'unimate': UniMate, MIT code but CC BY-NC 4.0 weights — every call "
               "must pass accept_nc_license=True explicitly and the acceptance is ledgered). "
               "The generator never self-certifies: every clip is re-imported and must pass "
@@ -315,7 +340,7 @@ def build():
                               artifact=artifact, annotation=annotation,
                               accept_nc_license=accept_nc_license, regions=regions)
 
-    @app.tool(description="Execute one engine verb under a durable workflow stage: "
+    @app.tool(description="[core] Execute one engine verb under a durable workflow stage: "
               "inputs are hash-verified task-local asset references, the verb runs in a private "
               "sandbox, and a pass names the exact output bytes it produced. Identical verified "
               "requests reuse the cached pass without re-running the backend.")

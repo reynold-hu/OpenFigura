@@ -56,14 +56,32 @@ class Workflow:
             raise ValueError('workflow database must not be a symlink')
         with self._transaction(initializing=True) as connection:
             version = connection.execute('PRAGMA user_version').fetchone()[0]
-            if version not in (0, 1):
+            if version not in (0, 1, 2):
                 raise ValueError('unsupported workflow schema version')
             if version == 0:
-                connection.execute('CREATE TABLE stages (stage_id TEXT PRIMARY KEY, payload TEXT NOT NULL)')
+                connection.execute(
+                    'CREATE TABLE stages ('
+                    'stage_id TEXT PRIMARY KEY, '
+                    'cache_key TEXT NOT NULL, '
+                    'status TEXT NOT NULL, '
+                    'payload TEXT NOT NULL)')
+                connection.execute(
+                    'CREATE INDEX idx_stages_cache_key ON stages (cache_key, status)')
                 connection.execute('CREATE TABLE events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, stage_id TEXT NOT NULL, payload TEXT NOT NULL)')
                 connection.execute('CREATE TABLE metadata (task_id TEXT NOT NULL)')
                 connection.execute('INSERT INTO metadata VALUES (?)', (self.task_id,))
-                connection.execute('PRAGMA user_version = 1')
+                connection.execute('PRAGMA user_version = 2')
+            elif version == 1:
+                connection.execute("ALTER TABLE stages ADD COLUMN cache_key TEXT NOT NULL DEFAULT ''")
+                connection.execute("ALTER TABLE stages ADD COLUMN status TEXT NOT NULL DEFAULT ''")
+                for sid, raw in connection.execute('SELECT stage_id, payload FROM stages').fetchall():
+                    item = json.loads(raw)
+                    connection.execute(
+                        'UPDATE stages SET cache_key = ?, status = ? WHERE stage_id = ?',
+                        (item.get('cache_key', ''), item.get('status', ''), sid))
+                connection.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_stages_cache_key ON stages (cache_key, status)')
+                connection.execute('PRAGMA user_version = 2')
             stored_task = connection.execute('SELECT task_id FROM metadata').fetchone()
             if stored_task != (self.task_id,):
                 raise ValueError('workflow task identity does not match provenance')
@@ -73,7 +91,7 @@ class Workflow:
         connection = sqlite3.connect(self.database, timeout=30)
         try:
             connection.execute('BEGIN IMMEDIATE')
-            if not initializing and connection.execute('PRAGMA user_version').fetchone()[0] != 1:
+            if not initializing and connection.execute('PRAGMA user_version').fetchone()[0] != 2:
                 raise ValueError('unsupported workflow schema version')
             yield connection
             connection.commit()
@@ -100,7 +118,9 @@ class Workflow:
     @staticmethod
     def _save(connection, stage: dict) -> dict:
         payload = _canonical(stage)
-        connection.execute('INSERT OR REPLACE INTO stages VALUES (?, ?)', (stage['stage_id'], payload))
+        connection.execute(
+            'INSERT OR REPLACE INTO stages (stage_id, cache_key, status, payload) VALUES (?, ?, ?, ?)',
+            (stage['stage_id'], stage['cache_key'], stage['status'], payload))
         connection.execute('INSERT INTO events (stage_id, payload) VALUES (?, ?)', (stage['stage_id'], payload))
         return json.loads(payload)
 
@@ -125,7 +145,9 @@ class Workflow:
         return refs
 
     def _cached(self, connection, key: str) -> dict | None:
-        rows = connection.execute('SELECT payload FROM stages ORDER BY rowid DESC').fetchall()
+        rows = connection.execute(
+            "SELECT payload FROM stages WHERE cache_key = ? AND status = 'pass' ORDER BY rowid DESC",
+            (key,)).fetchall()
         for row in rows:
             stage = json.loads(row[0])
             if stage['cache_key'] != key or stage['status'] != 'pass' or not stage['outputs']:

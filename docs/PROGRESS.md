@@ -3,6 +3,91 @@
 Facts only, newest first. Each entry names the command or artifact that
 proves it. Intentions live in `ROADMAP.md`, not here.
 
+## 2026-12-11 (later) — 5 open-source backends wired (Manifold, Instant Meshes, gltfpack, TripoSG, Hi3DGen) + Backend Conformance Suite
+
+- **3D Printing (`manifold` backend + `print-prep` / `figura_print_prep`)**:
+  added `src/openfigura/backends/manifold_ops.py` and isolated worker
+  `src/openfigura/backends/manifold_worker.py` (Apache-2.0 `manifold3d`,
+  discovered via `OPENFIGURA_MANIFOLD_PYTHON`). Supports `watertight` solid
+  cleanup (validated via `check_printability`) and `split` planar cut-to-parts
+  emitting per-part GLBs, hashes, mm dimensions, and assembly notes.
+- **Game Pipeline (`gltfpack` + `instant-meshes`)**:
+  - Added `src/openfigura/backends/gltfpack.py` and `pack` / `figura_pack`
+    (MIT `gltfpack`, `OPENFIGURA_GLTFPACK_BIN` or `PATH`) with conservative
+    defaults (`-noq -kn -km -ke`) and a built-in topology-regression guard that
+    rejects non-manifold or duplicate-face increases unless
+    `allow_topology_regression=True` is passed explicitly.
+  - Added `src/openfigura/backends/instant_meshes.py` (BSD-3-Clause
+    `OPENFIGURA_INSTANT_MESHES_BIN`) with a pure-stdlib GLB↔OBJ bridge,
+    accessible via `mesh --operation retopo --backend instant-meshes` (and
+    compatible with `--use-case` polycount presets).
+- **Multi-backend Image-to-3D (`triposg` & `hi3dgen`)**:
+  - Added `src/openfigura/backends/triposg.py` (MIT, `OPENFIGURA_TRIPOSG_HOME`
+    + `OPENFIGURA_TRIPOSG_PYTHON`) and `src/openfigura/backends/hi3dgen.py` +
+    `hi3dgen_worker.py` (MIT, `OPENFIGURA_HI3DGEN_HOME` +
+    `OPENFIGURA_HI3DGEN_PYTHON`, persisting `model_normal.png` in
+    `intermediate_hashes`). Both report `geometry_only: true` and `facing: +Y`
+    honestly. Live GPU inference runs remain pending user runtime/weight
+    installation on the RTX box (no weights or binaries committed).
+- **Frontends & Conformance**:
+  - All 39 CLI and 39 MCP verbs stay 1:1 mirrored; `execute()` and Local Web
+    Studio (`openfigura-ui`) expose all 5 new backends (dynamic generator
+    selector, Instant Meshes retopo option, gltfpack panel, Manifold
+    watertight/split controls).
+  - Added `tests/test_backend_conformance.py` (v0.3 Backend Conformance Suite)
+    and `tests/test_new_backends.py`.
+- **Verification**: `PYTHONPATH=src python -m pytest tests -q --tb=short` →
+  **691 passed, 5 skipped, 0 failed** in 41.03 s; `python -m openfigura.cli
+  backends` exited 0 and honestly reported all 5 unconfigured runtimes as
+  `available: false` with exact env-var setup reasons.
+
+## 2026-12-11 — engine modularization, parity & cache isolation, unified GLB I/O, local Web Studio UI
+
+- **P0 fixes & CLI/MCP/`execute` parity**:
+  - Added missing `fbx_preset` (`export`), `use_case` (`mesh`), and `regions`
+    (`animate`) to `_EXEC_STEPS`, and wired `print_check`, `score`, `evaluate`,
+    and `compare` into durable `execute()`.
+  - Fixed `mcp_server.figura_backends()` to return `caps.notes` (matching
+    `cli._probe()`), exposed `matte`/`atlas`/`max_tokens`/`timeout_s` on both
+    CLI and MCP `generate`, declared `facing: +Y` / `render_facing_deg: 180`
+    in `Pixal3DBackend.capabilities().notes`, added maturity tags
+    (`[core]`/`[experimental]`/`[nc-gated]`) to all 37 MCP tools, updated
+    outdated `print-check` CLI help, removed hardcoded Desktop fallback in
+    `UnimateBackend.paths()`, and hardened temp config cleanup in
+    `BlenderBackend.render_views()`.
+- **Shared GLB binary I/O**: extracted pure-stdlib `src/openfigura/core/glb_io.py`
+  with fast tightly-packed `struct.iter_unpack` / `array` decoding and
+  consolidated `core/inspect.py`, `core/printability.py`, `core/glb_faces.py`,
+  and `core/texture_stats.py` onto it.
+- **Modular engine & domain-scoped cache identity**: split the 2,220-line
+  `core/engine.py` into domain modules under `src/openfigura/core/ops/`
+  (`common`, `generate`, `inspection`, `delivery`, `mesh`, `rigging`, `face`,
+  `execution`) with `core/engine.py` preserved as a compatibility facade.
+  `_backend_version()` now hashes each backend's own domain op module instead
+  of the monolithic engine, preventing edits in one domain (e.g. `delivery.py`)
+  from invalidating unrelated cached generation/animation stages.
+- **Ledger schema v1, SQLite v2 cache index, cross-task catalog**:
+  `provenance.json` now writes `schema_version: 1`; `Workflow` auto-migrates
+  v1 SQLite databases to v2 with an indexed `(cache_key, status)` column;
+  added `src/openfigura/core/catalog.py` for task listing and verified
+  cross-task generation cache lookup.
+- **Local Web Studio frontend (`openfigura-ui` / `python -m openfigura.web`)**:
+  added a stdlib-only localhost HTTP server (`src/openfigura/web/server.py`)
+  and 100% offline zero-CDN WebGL2 studio UI (`src/openfigura/web/static/index.html`)
+  calling the exact same `core/engine.py` verbs (image upload + preflight,
+  dry-run & async generate jobs, offline GLB 3D viewport, 4-view gallery,
+  candidate compare, Game/Mesh presets, 3D Print check, explicit human review,
+  multi-format export, publish, and provenance ledger viewer).
+- **Docs & CI**: updated `docs/product.md` (dual-surface positioning: agent
+  MCP/CLI + non-agent Local Web Studio), `ROADMAP.md`, added
+  `docs/opensource-ecosystem-roadmap.md`, and added `.github/workflows/ci.yml`
+  (full pytest suite on `ubuntu-latest` and `windows-latest`).
+- **Verification**: `PYTHONPATH=src python -m pytest tests -q --tb=short` →
+  **664 passed, 5 skipped, 0 failed** in 38.78 s (11 new tests across
+  `tests/test_parity.py`, `tests/test_catalog.py`, `tests/test_web_ui.py`),
+  plus `python -m openfigura.cli backends` and `python -m openfigura.web --help`
+  exited 0.
+
 ## 2026-10-30 Blender Skills research and OpenFigura alignment
 
 - Reviewed `arjun988/blender-skills` at commit

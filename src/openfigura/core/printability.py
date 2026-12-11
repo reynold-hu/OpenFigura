@@ -23,112 +23,25 @@ Scope and honest limits:
 """
 from __future__ import annotations
 
-import json
 import math
 import struct
 from pathlib import Path
 
-GLB_MAGIC = 0x46546C67
-CHUNK_JSON = 0x4E4F534A
-CHUNK_BIN = 0x004E4942
-INDEX_TYPES = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4)}
+from openfigura.core.glb_io import (
+    CHUNK_BIN,
+    CHUNK_JSON,
+    GLB_MAGIC,
+    INDEX_TYPES,
+    buffer_view_slice as _view_bytes,
+    read_glb,
+    read_scalar_indices as _indices,
+    read_vec3_float as _positions,
+)
 
 
 def _read_glb(path: Path) -> tuple[dict, bytes]:
-    data = Path(path).read_bytes()
-    if len(data) < 12:
-        raise ValueError("file too small to be a GLB")
-    magic, version, length = struct.unpack_from("<III", data, 0)
-    if magic != GLB_MAGIC or version != 2:
-        raise ValueError("not a glTF 2.0 binary container")
-    if length != len(data):
-        raise ValueError("GLB length field does not match file size")
-    offset = 12
-    doc = None
-    blob = b""
-    chunks = []
-    while offset + 8 <= len(data):
-        size, kind = struct.unpack_from("<II", data, offset)
-        if offset + 8 + size > len(data):
-            raise ValueError("truncated GLB chunk")
-        if kind == CHUNK_JSON:
-            doc = json.loads(data[offset + 8:offset + 8 + size].decode("utf-8"))
-        elif kind == CHUNK_BIN:
-            blob = data[offset + 8:offset + 8 + size]
-        chunks.append(kind)
-        offset += 8 + size
-    if doc is None:
-        raise ValueError("no JSON chunk found")
-    if chunks.count(CHUNK_BIN) != 1:
-        raise ValueError("expected exactly one BIN chunk")
-    buffers = doc.get("buffers", [])
-    if len(buffers) != 1 or buffers[0].get("uri"):
-        raise ValueError("one embedded buffer is required")
-    if int(buffers[0].get("byteLength", -1)) > len(blob):
-        raise ValueError("buffer byteLength exceeds BIN chunk")
+    doc, blob, _ = read_glb(path, require_embedded_buffer=True, exact_chunks=False)
     return doc, blob
-
-
-def _view_bytes(doc: dict, blob: bytes, view_index: int) -> tuple[int, int, int]:
-    view = doc["bufferViews"][view_index]
-    if view.get("buffer", 0) != 0:
-        raise ValueError("external buffers are unsupported")
-    if "EXT_meshopt_compression" in view.get("extensions", {}):
-        raise ValueError("meshopt compression is unsupported")
-    offset = int(view.get("byteOffset", 0))
-    length = int(view["byteLength"])
-    stride = int(view.get("byteStride", 0))
-    if offset < 0 or length < 0 or offset + length > len(blob):
-        raise ValueError("bufferView outside BIN chunk")
-    return offset, length, stride
-
-
-def _positions(doc: dict, blob: bytes, accessor_index: int) -> list[tuple[float, float, float]]:
-    accessor = doc["accessors"][accessor_index]
-    if accessor.get("type") != "VEC3" or accessor.get("componentType") != 5126:
-        raise ValueError("POSITION must be FLOAT VEC3")
-    if "sparse" in accessor:
-        raise ValueError("sparse POSITION accessors are unsupported")
-    count = int(accessor.get("count", 0))
-    if count <= 0:
-        raise ValueError("POSITION accessor is empty")
-    offset, length, stride = _view_bytes(doc, blob, int(accessor["bufferView"]))
-    stride = stride or 12
-    if stride < 12:
-        raise ValueError("POSITION byteStride below 12")
-    start = offset + int(accessor.get("byteOffset", 0))
-    if start + (count - 1) * stride + 12 > offset + length:
-        raise ValueError("POSITION accessor outside bufferView")
-    values = []
-    for i in range(count):
-        values.append(struct.unpack_from("<fff", blob, start + i * stride))
-    return values
-
-
-def _indices(doc: dict, blob: bytes, accessor_index: int, vertex_count: int) -> list[int]:
-    accessor = doc["accessors"][accessor_index]
-    if accessor.get("type") != "SCALAR" or "sparse" in accessor:
-        raise ValueError("index accessor must be a nonsparse scalar")
-    code, size = INDEX_TYPES.get(accessor.get("componentType"), (None, 0))
-    if code is None:
-        raise ValueError("unsupported index component type")
-    count = int(accessor.get("count", 0))
-    if count <= 0 or count % 3:
-        raise ValueError("index count must be a positive multiple of 3")
-    offset, length, stride = _view_bytes(doc, blob, int(accessor["bufferView"]))
-    stride = stride or size
-    if stride < size:
-        raise ValueError("index byteStride below component size")
-    start = offset + int(accessor.get("byteOffset", 0))
-    if start + (count - 1) * stride + size > offset + length:
-        raise ValueError("index accessor outside bufferView")
-    values = []
-    for i in range(count):
-        value = struct.unpack_from("<" + code, blob, start + i * stride)[0]
-        if value >= vertex_count:
-            raise ValueError("triangle index outside POSITION")
-        values.append(value)
-    return values
 
 
 def _weld(positions: list[tuple[float, float, float]]):
