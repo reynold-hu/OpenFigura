@@ -423,7 +423,7 @@ class OfflineGLBViewer {
     this.statusEl = statusEl;
     this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: false });
     this.meshes = [];
-    this.yaw = 0.55; this.pitch = 0.25; this.dist = 2.6;
+    this.yaw = Math.PI + 0.32; this.pitch = 0.14; this.dist = 2.45;
     this.wireframe = false; this.spin = false;
     this.dragging = false; this.lx = 0; this.ly = 0;
     if (this.gl) this._initGL();
@@ -475,7 +475,7 @@ class OfflineGLBViewer {
     });
     c.addEventListener('wheel', e => { e.preventDefault(); this.dist = Math.max(0.8, Math.min(8, this.dist * (e.deltaY > 0 ? 1.08 : 0.92))); }, { passive: false });
   }
-  reset() { this.yaw = 0.55; this.pitch = 0.25; this.dist = 2.6; }
+  reset() { this.yaw = Math.PI + 0.32; this.pitch = 0.14; this.dist = 2.45; }
   clear() {
     const gl = this.gl;
     if (gl) {
@@ -661,7 +661,9 @@ async function loadSystem() {
     `<span class="pill ${bld ? 'ok' : 'warn'}">Blender: ${bld ? 'ready' : 'missing'}</span>`,
     `<span class="pill">${sc.os || ''} · v${sys.version}</span>`
   ].join('');
-  const genBackends = Object.entries(sys.backends || {}).filter(([k, v]) => v.kind === 'generate' && k !== 'unimate');
+  const genBackends = Object.entries(sys.backends || {})
+    .filter(([k, v]) => v.kind === 'generate' && k !== 'unimate')
+    .sort((a, b) => Number(b[1].available) - Number(a[1].available) || a[0].localeCompare(b[0]));
   $('gen-backend').innerHTML = genBackends.map(([k, v]) =>
     `<option value="${k}">${k} (${v.available ? '可用' : '未配置'}) — ${v.hardware || 'cpu'}</option>`).join('');
 }

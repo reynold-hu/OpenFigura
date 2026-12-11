@@ -106,6 +106,10 @@ def list_tasks(tasks_root: Path) -> list[dict[str, Any]]:
     for child in sorted(base.iterdir()):
         if not child.is_dir() or not (child / "provenance.json").is_file():
             continue
+        # Export/publish delivery folders carry a copied provenance.json plus
+        # export-manifest.json, not a live task workspace.
+        if (child / "export-manifest.json").is_file() and not (child / "artifacts").is_dir():
+            continue
         try:
             found.append(summarize_task(child))
         except (OSError, ValueError, KeyError):

@@ -177,10 +177,17 @@ def _system_info(state: StudioState) -> dict[str, Any]:
             "reason": caps.reason or None,
             "notes": caps.notes or None,
         }
+    syscheck_info = {
+        "os": f"{__import__('platform').system()} {__import__('platform').release()}",
+        "arch": __import__("platform").machine(),
+        "python": __import__("platform").python_version(),
+        "generate_ready": any(v["kind"] == "generate" and v["available"] for v in backends.values()),
+        "render_ready": bool((backends.get("blender") or {}).get("available")),
+    }
     return {
         "version": __version__,
         "tasks_root": str(state.tasks_root),
-        "syscheck": _syscheck.check(),
+        "syscheck": syscheck_info,
         "backends": backends,
         "presets": engine.presets(),
         "fbx_presets": FBX_PRESETS,
