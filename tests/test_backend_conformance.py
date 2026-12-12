@@ -26,7 +26,7 @@ REGISTERED_IDS = sorted(
 def test_registry_has_expected_core_and_ecosystem_backends():
     known = set(REGISTERED_IDS)
     assert {"pixal3d", "blender", "gltf-pivot", "gltfpack",
-            "instant-meshes", "manifold", "triposg", "hi3dgen"} <= known
+            "instant-meshes", "manifold", "triposg", "hi3dgen", "hunyuan3d"} <= known
 
 
 @pytest.mark.parametrize("backend_id", REGISTERED_IDS)

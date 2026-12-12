@@ -275,3 +275,15 @@ def test_triposg_and_hi3dgen_discovery_commands_and_normal_evidence(tmp_path, mo
     gen_res = engine.generate(task, "hi3dgen", {"seed": 7})
     assert gen_res["status"] == "pass"
     assert "model_normal.png" in gen_res["intermediate_hashes"]
+
+
+def test_hunyuan3d_discovery_and_notes(monkeypatch):
+    from openfigura.backends.hunyuan3d import Hunyuan3DBackend
+    monkeypatch.delenv("OPENFIGURA_HUNYUAN3D_HOME", raising=False)
+    monkeypatch.delenv("OPENFIGURA_HUNYUAN3D_PYTHON", raising=False)
+    hy = Hunyuan3DBackend()
+    caps = hy.capabilities()
+    assert not caps.available
+    assert caps.notes["facing"] == "+Y"
+    assert "Hunyuan3D" in caps.notes["upstream"]
+    assert "pbr_paint" in caps.notes

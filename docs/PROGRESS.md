@@ -3,6 +3,31 @@
 Facts only, newest first. Each entry names the command or artifact that
 proves it. Intentions live in `ROADMAP.md`, not here.
 
+## 2026-12-12 — HiDPI PBR WebGL2 viewport upgrade & Hunyuan3D-2/2.1 backend adapter
+
+- **Local Web Studio viewport upgraded to full glTF 2.0 PBR + HiDPI**
+  (`src/openfigura/web/static/index.html`):
+  - Added `devicePixelRatio` HiDPI canvas scaling (up to 2.5x), 8x
+    anisotropic texture filtering, sRGB→Linear decode, GGX specular + 3-point
+    studio lighting + hemisphere IBL + ACES Filmic tone mapping, support for
+    `metallicRoughnessTexture` and screen-space `normalTexture` TBN, right-click
+    / Shift+drag panning, and a 1-click `头部特写` camera button.
+  - Moved the `visual_approval` pill into a non-overlapping bottom flex bar so
+    it never covers the character's head or hair.
+  - Verified live on `http://127.0.0.1:7865/` against `xiaoman-mia`
+    (`model-autorig.glb`, 955,004 tris): skin/hair/fabric shading is crisp and
+    HiDPI; the remaining white-eye defect is confirmed to be baked into the
+    source `pixal3d` BaseColor atlas (matching `docs/2026-10-09-face-reconstruction-research.md`),
+    not a viewport bug.
+- **Hunyuan3D-2 / 2.1 backend adapter** (`src/openfigura/backends/hunyuan3d.py`,
+  `hunyuan3d_worker.py`): optional env-discovered (`OPENFIGURA_HUNYUAN3D_HOME` +
+  `OPENFIGURA_HUNYUAN3D_PYTHON`) CUDA backend supporting decoupled shape
+  generation + multi-view PBR texture paint (`paint=True`), with honest
+  Tencent Hunyuan3D Community License notice in `capabilities().notes`.
+- **Verification**: `PYTHONPATH=src python -m pytest tests/test_web_ui.py
+  tests/test_backend_conformance.py tests/test_new_backends.py tests/test_parity.py -q`
+  all green (22 registered backends pass conformance).
+
 ## 2026-12-11 (later) — 5 open-source backends wired (Manifold, Instant Meshes, gltfpack, TripoSG, Hi3DGen) + Backend Conformance Suite
 
 - **3D Printing (`manifold` backend + `print-prep` / `figura_print_prep`)**:

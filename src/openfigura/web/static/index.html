@@ -305,12 +305,21 @@
   .vp-pill-group select, .vp-pill-group button {
     padding: 3px 8px; font-size: 11px; border-radius: 7px; height: 26px; white-space: nowrap;
   }
+  .vp-bottom-bar {
+    position: absolute; bottom: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 6px; flex-wrap: wrap; pointer-events: none;
+  }
+  .vp-bottom-bar > * { pointer-events: auto; }
   .vp-status {
-    position: absolute; bottom: 12px; left: 12px;
     background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
-    color: #0f172a; padding: 5px 11px; border-radius: 999px;
-    border: 1px solid rgba(15, 23, 42, 0.10); font-size: 11px; font-family: var(--mono);
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    color: #0f172a; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.10); font-size: 10.5px; font-family: var(--mono);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08); max-width: 100%;
+  }
+  .vp-approval-float {
+    backdrop-filter: blur(8px);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
   }
   [data-theme="dark"] .vp-status {
     background: rgba(18, 22, 31, 0.88); color: #cbd5e1; border-color: rgba(255,255,255,.10);
@@ -449,14 +458,17 @@
           <div class="vp-toolbar">
             <div class="vp-pill-group">
               <select id="artifact-select" style="width:auto;min-width:130px;max-width:175px"></select>
-              <button id="btn-reset-cam">重置</button>
+              <button id="btn-reset-cam">全身</button>
+              <button id="btn-head-cam" title="聚焦角色头部/脸部近景">头部特写</button>
               <button id="btn-wire">线框</button>
               <button id="btn-spin">转盘</button>
               <button id="btn-stage-bg" title="切换视口背景">背景: 暗棚</button>
             </div>
-            <div id="approval-badge" class="pill warn"><span class="dot"></span>visual_approval: pending</div>
           </div>
-          <div class="vp-status" id="vp-status">未加载 GLB 模型</div>
+          <div class="vp-bottom-bar">
+            <div class="vp-status" id="vp-status">未加载 GLB 模型</div>
+            <div id="approval-badge" class="pill warn vp-approval-float"><span class="dot"></span>visual_approval: pending</div>
+          </div>
         </div>
       </div>
 
@@ -712,41 +724,126 @@
 </div>
 
 <script>
-// ===================== Minimal Offline WebGL2 GLB Viewer =====================
+// ===================== Offline HiDPI PBR WebGL2 GLB Viewer =====================
 class OfflineGLBViewer {
   constructor(canvas, statusEl) {
     this.canvas = canvas;
     this.statusEl = statusEl;
-    this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: false });
+    this.gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.meshes = [];
-    this.yaw = Math.PI + 0.32; this.pitch = 0.14; this.dist = 2.45;
+    this.yaw = Math.PI + 0.30; this.pitch = 0.12; this.dist = 2.45;
+    this.panX = 0.0; this.panY = 0.0;
+    this.headFocusY = 0.52;
     this.wireframe = false; this.spin = false;
-    this.dragging = false; this.lx = 0; this.ly = 0;
+    this.dragging = false; this.panning = false; this.lx = 0; this.ly = 0;
     if (this.gl) this._initGL();
     this._bindEvents();
     this._loop();
   }
   _initGL() {
     const gl = this.gl;
+    this.anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
+      || gl.getExtension('MOZ_EXT_texture_filter_anisotropic')
+      || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    this.maxAniso = this.anisoExt ? Math.min(8, gl.getParameter(this.anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+
     const vs = `#version 300 es
       in vec3 aPos; in vec3 aNorm; in vec2 aUv;
-      uniform mat4 uMvp; uniform mat3 uNormMat;
-      out vec3 vNorm; out vec2 vUv;
-      void main(){ vNorm = normalize(uNormMat * aNorm); vUv = aUv; gl_Position = uMvp * vec4(aPos, 1.0); }`;
-    const fs = `#version 300 es
-      precision mediump float;
-      in vec3 vNorm; in vec2 vUv;
-      uniform sampler2D uTex; uniform int uHasTex; uniform vec3 uColor;
-      out vec4 outColor;
-      void main(){
-        vec3 n = normalize(vNorm);
-        vec3 l1 = normalize(vec3(0.55, 0.75, 0.85));
-        vec3 l2 = normalize(vec3(-0.7, 0.3, 0.4));
-        vec3 l3 = normalize(vec3(0.1, 0.4, -0.9));
-        float d = 0.30 + 0.62*max(dot(n,l1),0.0) + 0.25*max(dot(n,l2),0.0) + 0.22*max(dot(n,l3),0.0);
-        vec3 base = uHasTex == 1 ? texture(uTex, vUv).rgb : uColor;
-        outColor = vec4(base * min(d, 1.25), 1.0);
+      uniform mat4 uMvp; uniform mat4 uMv; uniform mat3 uNormMat;
+      out vec3 vNorm; out vec3 vViewPos; out vec2 vUv;
+      void main() {
+        vec4 mvPos = uMv * vec4(aPos, 1.0);
+        vViewPos = -mvPos.xyz;
+        vNorm = normalize(uNormMat * aNorm);
+        vUv = aUv;
+        gl_Position = uMvp * vec4(aPos, 1.0);
       }`;
+
+    const fs = `#version 300 es
+      precision highp float;
+      in vec3 vNorm; in vec3 vViewPos; in vec2 vUv;
+      uniform sampler2D uBaseTex; uniform int uHasBaseTex; uniform vec4 uBaseFactor;
+      uniform sampler2D uMrTex; uniform int uHasMrTex; uniform float uMetalFactor; uniform float uRoughFactor;
+      uniform sampler2D uNormTex; uniform int uHasNormTex;
+      out vec4 outColor;
+
+      vec3 srgbToLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
+      vec3 linearToSrgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+      vec3 acesToneMap(vec3 x) {
+        const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      }
+
+      vec3 perturbNormal(vec3 N, vec3 V, vec2 uv) {
+        vec3 mapN = texture(uNormTex, uv).xyz * 2.0 - 1.0;
+        vec3 dp1 = dFdx(-V);
+        vec3 dp2 = dFdy(-V);
+        vec2 duv1 = dFdx(uv);
+        vec2 duv2 = dFdy(uv);
+        vec3 dp2perp = cross(dp2, N);
+        vec3 dp1perp = cross(N, dp1);
+        vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+        vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+        float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);
+        return normalize(mat3(T * invmax, B * invmax, N) * mapN);
+      }
+
+      vec3 evalLight(vec3 N, vec3 V, vec3 L, vec3 lightCol, vec3 albedo, float metallic, float rough) {
+        float NdotL = max(dot(N, L), 0.0);
+        if (NdotL <= 0.0) return vec3(0.0);
+        vec3 H = normalize(V + L);
+        float NdotH = max(dot(N, H), 0.0);
+        float NdotV = max(dot(N, V), 1e-4);
+        float VdotH = max(dot(V, H), 0.0);
+        float a = max(rough * rough, 0.045);
+        float a2 = a * a;
+        float denom = (NdotH * NdotH * (a2 - 1.0) + 1.0);
+        float D = a2 / (3.14159265 * denom * denom + 1e-5);
+        float k = ((rough + 1.0) * (rough + 1.0)) / 8.0;
+        float G = (NdotV / (NdotV * (1.0 - k) + k)) * (NdotL / (NdotL * (1.0 - k) + k));
+        vec3 F0 = mix(vec3(0.04), albedo, metallic);
+        vec3 F = F0 + (1.0 - F0) * pow(1.0 - VdotH, 5.0);
+        vec3 spec = (D * G * F) / (4.0 * NdotV * NdotL + 1e-4);
+        vec3 kd = (1.0 - F) * (1.0 - metallic);
+        return (kd * albedo / 3.14159265 + spec) * lightCol * NdotL;
+      }
+
+      void main() {
+        vec3 V = normalize(vViewPos);
+        vec3 N = normalize(vNorm);
+        if (!gl_FrontFacing) N = -N;
+        if (uHasNormTex == 1) N = perturbNormal(N, V, vUv);
+
+        vec3 baseLinear = uBaseFactor.rgb;
+        if (uHasBaseTex == 1) {
+          baseLinear *= srgbToLinear(texture(uBaseTex, vUv).rgb);
+        }
+        float rough = clamp(uRoughFactor, 0.08, 1.0);
+        float metallic = clamp(uMetalFactor, 0.0, 1.0);
+        if (uHasMrTex == 1) {
+          vec4 mr = texture(uMrTex, vUv);
+          rough = clamp(rough * mr.g, 0.08, 1.0);
+          metallic = clamp(metallic * mr.b, 0.0, 1.0);
+        }
+
+        // Neutral studio 3-point key/fill/rim + hemisphere IBL approximation
+        vec3 Lo = vec3(0.0);
+        Lo += evalLight(N, V, normalize(vec3(0.45, 0.72, 0.88)), vec3(2.35, 2.30, 2.24), baseLinear, metallic, rough);
+        Lo += evalLight(N, V, normalize(vec3(-0.75, 0.35, 0.55)), vec3(1.15, 1.22, 1.32), baseLinear, metallic, rough);
+        Lo += evalLight(N, V, normalize(vec3(0.15, 0.55, -0.85)), vec3(1.10, 1.15, 1.25), baseLinear, metallic, rough);
+
+        float hemi = 0.5 + 0.5 * N.y;
+        vec3 skyCol = vec3(0.36, 0.39, 0.43);
+        vec3 groundCol = vec3(0.18, 0.17, 0.17);
+        vec3 ambient = mix(groundCol, skyCol, hemi) * baseLinear * (1.0 - 0.55 * metallic);
+        // Subtle specular env bounce for metallic/skin sheen
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+        vec3 envSpec = mix(vec3(0.04), baseLinear, metallic) * (0.20 + 0.35 * fresnel) * (1.0 - 0.65 * rough);
+
+        vec3 color = acesToneMap(ambient + Lo + envSpec);
+        outColor = vec4(linearToSrgb(color), 1.0);
+      }`;
+
     const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
     const p = gl.createProgram();
     gl.attachShader(p, comp(gl.VERTEX_SHADER, vs));
@@ -755,32 +852,77 @@ class OfflineGLBViewer {
     this.prog = p;
     this.loc = {
       pos: gl.getAttribLocation(p, 'aPos'), norm: gl.getAttribLocation(p, 'aNorm'), uv: gl.getAttribLocation(p, 'aUv'),
-      mvp: gl.getUniformLocation(p, 'uMvp'), nmat: gl.getUniformLocation(p, 'uNormMat'),
-      tex: gl.getUniformLocation(p, 'uTex'), hasTex: gl.getUniformLocation(p, 'uHasTex'), col: gl.getUniformLocation(p, 'uColor')
+      mvp: gl.getUniformLocation(p, 'uMvp'), mv: gl.getUniformLocation(p, 'uMv'), nmat: gl.getUniformLocation(p, 'uNormMat'),
+      baseTex: gl.getUniformLocation(p, 'uBaseTex'), hasBaseTex: gl.getUniformLocation(p, 'uHasBaseTex'), baseFactor: gl.getUniformLocation(p, 'uBaseFactor'),
+      mrTex: gl.getUniformLocation(p, 'uMrTex'), hasMrTex: gl.getUniformLocation(p, 'uHasMrTex'),
+      metalFactor: gl.getUniformLocation(p, 'uMetalFactor'), roughFactor: gl.getUniformLocation(p, 'uRoughFactor'),
+      normTex: gl.getUniformLocation(p, 'uNormTex'), hasNormTex: gl.getUniformLocation(p, 'uHasNormTex'),
     };
   }
   _bindEvents() {
     const c = this.canvas;
-    c.addEventListener('mousedown', e => { this.dragging = true; this.lx = e.clientX; this.ly = e.clientY; });
-    window.addEventListener('mouseup', () => { this.dragging = false; });
-    window.addEventListener('mousemove', e => {
-      if (!this.dragging) return;
-      this.yaw += (e.clientX - this.lx) * 0.01;
-      this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + (e.clientY - this.ly) * 0.01));
+    c.addEventListener('contextmenu', e => e.preventDefault());
+    c.addEventListener('mousedown', e => {
       this.lx = e.clientX; this.ly = e.clientY;
+      if (e.button === 2 || e.shiftKey) { this.panning = true; }
+      else { this.dragging = true; }
     });
-    c.addEventListener('wheel', e => { e.preventDefault(); this.dist = Math.max(0.8, Math.min(8, this.dist * (e.deltaY > 0 ? 1.08 : 0.92))); }, { passive: false });
+    window.addEventListener('mouseup', () => { this.dragging = false; this.panning = false; });
+    window.addEventListener('mousemove', e => {
+      const dx = e.clientX - this.lx, dy = e.clientY - this.ly;
+      this.lx = e.clientX; this.ly = e.clientY;
+      if (this.panning) {
+        const s = this.dist * 0.0018;
+        this.panX += dx * s;
+        this.panY -= dy * s;
+      } else if (this.dragging) {
+        this.yaw += dx * 0.01;
+        this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dy * 0.01));
+      }
+    });
+    c.addEventListener('wheel', e => {
+      e.preventDefault();
+      this.dist = Math.max(0.35, Math.min(8, this.dist * (e.deltaY > 0 ? 1.08 : 0.92)));
+    }, { passive: false });
   }
-  reset() { this.yaw = Math.PI + 0.32; this.pitch = 0.14; this.dist = 2.45; }
+  reset() { this.yaw = Math.PI + 0.30; this.pitch = 0.12; this.dist = 2.45; this.panX = 0.0; this.panY = 0.0; }
+  focusHead() { this.yaw = Math.PI + 0.12; this.pitch = 0.06; this.dist = 0.92; this.panX = 0.0; this.panY = -this.headFocusY; }
   clear() {
     const gl = this.gl;
     if (gl) {
       for (const m of this.meshes) {
         if (m.vao) gl.deleteVertexArray(m.vao);
-        if (m.tex) gl.deleteTexture(m.tex);
+        if (m.baseTex) gl.deleteTexture(m.baseTex);
+        if (m.mrTex) gl.deleteTexture(m.mrTex);
+        if (m.normTex) gl.deleteTexture(m.normTex);
       }
     }
     this.meshes = [];
+  }
+  async _loadTex(jsonDoc, binBytes, texInfo) {
+    if (!texInfo || texInfo.index === undefined) return null;
+    const imgDef = jsonDoc.images?.[jsonDoc.textures?.[texInfo.index]?.source];
+    if (!imgDef || imgDef.bufferView === undefined) return null;
+    const bv = jsonDoc.bufferViews[imgDef.bufferView];
+    const slice = binBytes.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
+    const blob = new Blob([slice], { type: imgDef.mimeType || 'image/png' });
+    try {
+      const bmp = await createImageBitmap(blob);
+      const gl = this.gl;
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      if (this.anisoExt && this.maxAniso > 1) {
+        gl.texParameterf(gl.TEXTURE_2D, this.anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, this.maxAniso);
+      }
+      bmp.close?.();
+      return tex;
+    } catch (_) { return null; }
   }
   async loadGLB(url) {
     this.clear();
@@ -842,6 +984,8 @@ class OfflineGLBViewer {
     const cx = (min[0] + max[0]) / 2, cy = (min[1] + max[1]) / 2, cz = (min[2] + max[2]) / 2;
     const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 1e-4);
     const scale = 1.6 / span;
+    const normHeight = (max[1] - min[1]) * scale;
+    this.headFocusY = normHeight * 0.36;
     const gl = this.gl;
     for (const p of rawPrims) {
       for (let i = 0; i < p.pos.length; i += 3) {
@@ -865,27 +1009,18 @@ class OfflineGLBViewer {
         idxType = p.idx instanceof Uint32Array ? gl.UNSIGNED_INT : (p.idx instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_BYTE);
         count = p.idx.length;
       }
-      let tex = null;
       const mat = p.matIdx !== undefined ? (jsonDoc.materials || [])[p.matIdx] : null;
-      const bct = mat?.pbrMetallicRoughness?.baseColorTexture;
-      if (bct !== undefined) {
-        const imgDef = jsonDoc.images?.[jsonDoc.textures?.[bct.index]?.source];
-        if (imgDef && imgDef.bufferView !== undefined) {
-          const bv = jsonDoc.bufferViews[imgDef.bufferView];
-          const slice = binBytes.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
-          const blob = new Blob([slice], { type: imgDef.mimeType || 'image/png' });
-          try {
-            const bmp = await createImageBitmap(blob);
-            tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
-            gl.generateMipmap(gl.TEXTURE_2D);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-          } catch (_) {}
-        }
-      }
-      this.meshes.push({ vao, count, idxType, tex });
+      const pbr = mat?.pbrMetallicRoughness || {};
+      const baseTex = await this._loadTex(jsonDoc, binBytes, pbr.baseColorTexture);
+      const mrTex = await this._loadTex(jsonDoc, binBytes, pbr.metallicRoughnessTexture);
+      const normTex = await this._loadTex(jsonDoc, binBytes, mat?.normalTexture);
+      const baseFactor = pbr.baseColorFactor || [1, 1, 1, 1];
+      const metalFactor = pbr.metallicFactor !== undefined ? pbr.metallicFactor : (mrTex ? 1.0 : 0.0);
+      const roughFactor = pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : (mrTex ? 1.0 : 0.65);
+      this.meshes.push({ vao, count, idxType, baseTex, mrTex, normTex, baseFactor, metalFactor, roughFactor });
     }
-    this.statusEl.textContent = `GLB 已加载 · ${totalTris.toLocaleString()} tris · 拖拽旋转 / 滚轮缩放`;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.statusEl.textContent = `PBR HiDPI (${dpr.toFixed(1)}x) · ${totalTris.toLocaleString()} tris`;
   }
   _matMul(a, b) {
     const o = new Float32Array(16);
@@ -896,8 +1031,10 @@ class OfflineGLBViewer {
   _loop() {
     requestAnimationFrame(() => this._loop());
     const gl = this.gl; if (!gl) return;
-    const w = this.canvas.clientWidth | 0, h = this.canvas.clientHeight | 0;
-    if (w && h && (this.canvas.width !== w || this.canvas.height !== h)) { this.canvas.width = w; this.canvas.height = h; }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!this.meshes.length) return;
@@ -905,22 +1042,29 @@ class OfflineGLBViewer {
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.prog);
     const asp = (this.canvas.width || 1) / (this.canvas.height || 1);
-    const f = 1 / Math.tan(Math.PI / 6), near = 0.05, far = 40;
+    const f = 1 / Math.tan(Math.PI / 6.5), near = 0.03, far = 40;
     const proj = new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)/(near-far),-1, 0,0,(2*far*near)/(near-far),0]);
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const rotY = new Float32Array([cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1]);
     const rotX = new Float32Array([1,0,0,0, 0,cp,sp,0, 0,-sp,cp,0, 0,0,0,1]);
-    const trans = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,-this.dist,1]);
+    const trans = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, this.panX,this.panY,-this.dist,1]);
     const mv = this._matMul(trans, this._matMul(rotX, rotY));
     const mvp = this._matMul(proj, mv);
     const nm = new Float32Array([mv[0],mv[1],mv[2], mv[4],mv[5],mv[6], mv[8],mv[9],mv[10]]);
     gl.uniformMatrix4fv(this.loc.mvp, false, mvp);
+    gl.uniformMatrix4fv(this.loc.mv, false, mv);
     gl.uniformMatrix3fv(this.loc.nmat, false, nm);
-    gl.uniform3f(this.loc.col, 0.78, 0.83, 0.90);
     for (const m of this.meshes) {
       gl.bindVertexArray(m.vao);
-      if (m.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.uniform1i(this.loc.tex, 0); gl.uniform1i(this.loc.hasTex, 1); }
-      else { gl.uniform1i(this.loc.hasTex, 0); }
+      gl.uniform4fv(this.loc.baseFactor, m.baseFactor);
+      gl.uniform1f(this.loc.metalFactor, m.metalFactor);
+      gl.uniform1f(this.loc.roughFactor, m.roughFactor);
+      if (m.baseTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.baseTex); gl.uniform1i(this.loc.baseTex, 0); gl.uniform1i(this.loc.hasBaseTex, 1); }
+      else { gl.uniform1i(this.loc.hasBaseTex, 0); }
+      if (m.mrTex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.mrTex); gl.uniform1i(this.loc.mrTex, 1); gl.uniform1i(this.loc.hasMrTex, 1); }
+      else { gl.uniform1i(this.loc.hasMrTex, 0); }
+      if (m.normTex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, m.normTex); gl.uniform1i(this.loc.normTex, 2); gl.uniform1i(this.loc.hasNormTex, 1); }
+      else { gl.uniform1i(this.loc.hasNormTex, 0); }
       const mode = this.wireframe ? gl.LINES : gl.TRIANGLES;
       if (m.idxType) gl.drawElements(mode, m.count, m.idxType, 0);
       else gl.drawArrays(mode, 0, m.count);
@@ -1072,7 +1216,7 @@ async function selectTask(taskId) {
   const app = currentTask.approval?.status || 'pending';
   const badge = $('approval-badge');
   badge.innerHTML = `<span class="dot"></span>visual_approval: ${app}` + (currentTask.approval?.reviewer ? ` (${currentTask.approval.reviewer})` : '');
-  badge.className = 'pill ' + (app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : 'warn');
+  badge.className = 'pill vp-approval-float ' + (app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : 'warn');
 
   renderTelemetry(currentTask);
 
@@ -1145,6 +1289,7 @@ $('artifact-select').onchange = () => {
   }
 };
 $('btn-reset-cam').onclick = () => viewer.reset();
+$('btn-head-cam').onclick = () => viewer.focusHead();
 $('btn-wire').onclick = () => { viewer.wireframe = !viewer.wireframe; $('btn-wire').textContent = viewer.wireframe ? '线框: 开' : '线框'; };
 $('btn-spin').onclick = () => { viewer.spin = !viewer.spin; $('btn-spin').textContent = viewer.spin ? '转盘: 开' : '转盘'; };
 

@@ -23,6 +23,7 @@ _DOMAIN_MODULES_FOR_BACKEND: dict[str, list[str]] = {
     'pixal3d': ['generate.py', 'common.py'],
     'triposg': ['generate.py', 'common.py'],
     'hi3dgen': ['generate.py', 'common.py'],
+    'hunyuan3d': ['generate.py', 'common.py'],
     'blender': ['generate.py', 'common.py'],
     'export-snapshot': ['delivery.py', 'common.py'],
     'blender-formats': ['delivery.py', 'common.py'],
@@ -128,7 +129,8 @@ def _backend_version(backend_id: str) -> str:
                         'blender-mesh-tools': ['mesh_tools_worker.py'],
                         'blender-skin-probe': ['skin_probe_worker.py'],
                         'manifold': ['manifold_worker.py'],
-                        'hi3dgen': ['hi3dgen_worker.py']}.get(backend_id, [])
+                        'hi3dgen': ['hi3dgen_worker.py'],
+                        'hunyuan3d': ['hunyuan3d_worker.py']}.get(backend_id, [])
         identity['workers'] = {name: _hash_file(module.with_name(name))
                                for name in dependencies if module.with_name(name).is_file()}
         identity['declared_versions'] = {k: notes[k] for k in ('version', 'binary_version') if k in notes}
