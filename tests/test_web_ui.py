@@ -119,9 +119,14 @@ def test_web_studio_full_non_agent_workflow(studio, monkeypatch):
         time.sleep(0.05)
     assert status is not None and status["status"] == "done"
 
-    # 5. Serve generated GLB for offline WebGL2 viewport
+    # 5. Serve generated GLB and task thumbnail for offline WebGL2 viewport + filmstrip
     code, glb_bytes, ctype = _http(base_url + "/api/tasks/studio-hero/files/artifacts/model.glb")
     assert code == 200 and glb_bytes[:4] == b"glTF" and "gltf-binary" in ctype
+    code, thumb_bytes, tctype = _http(base_url + "/api/tasks/studio-hero/thumb")
+    assert code == 200 and thumb_bytes[:8] == b"\x89PNG\r\n\x1a\n" and "image/png" in tctype
+    # Refine-head requires .svviews beside the GLB and reports 422 honestly when absent
+    code, body, _ = _http(base_url + "/api/tasks/studio-hero/refine-head", {"artifact": "model.glb"})
+    assert code == 422 and "svviews" in json.loads(body)["error"].lower()
 
     # 6. Inspect & Score & Print-check (minimal GLB may be missing BIN indices; inspect succeeds)
     code, body, _ = _http(base_url + "/api/tasks/studio-hero/inspect", {"artifact": "model.glb"})

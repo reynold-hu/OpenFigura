@@ -3,6 +3,31 @@
 Facts only, newest first. Each entry names the command or artifact that
 proves it. Intentions live in `ROADMAP.md`, not here.
 
+## 2026-12-12 (later) — Full-Bleed 3D Canvas Local Studio rebuild
+
+- **Full-Bleed 100% WebGL2 3D Canvas Studio** (`src/openfigura/web/static/index.html`,
+  `src/openfigura/web/server.py`):
+  - Replaced the cramped 3-column form layout with a full-bleed `100vw × 100vh`
+    WebGL2 stage behind floating frosted-glass controls: perspective studio
+    floor grid (`y = -0.8`), 3 shading modes (`材质 PBR` / `白模 Clay` / `线框`),
+    energy-conserving roughness floor (`0.24`) and specular clamp (`1.2`) to
+    prevent glossy-eye highlight blowout, 3 backdrops (`亮棚` / `暗棚` / `中性灰`),
+    top floating navbar with `OpenFigura STUDIO` logo, top-left single-line
+    asset/approval HUD, bottom-left expandable Reference Image PiP, bottom
+    visual thumbnail filmstrip dock (`GET /api/tasks/<id>/thumb`), collapsible
+    306px right inspector with balanced `当前资产概况` card (honestly reporting
+    `外部导入` when a task has no `generate` ledger entry), `+ 新建资产` modal,
+    and 1-click `POST /api/tasks/<id>/refine-head` (`head_roi` + `refine_texture`
+    when `.svviews/transforms.json` exists, returning HTTP 422 honestly when absent).
+  - Verified live in headless/webview Chromium at `1440×860` on
+    `http://127.0.0.1:7865/` against `C:\openfigura\work\win-run-2026-10-19`
+    (`head-sculpt-seed44/artifacts/model.glb`, 990,366 tris) in both PBR and
+    Clay modes with 0 console errors and 0 failed network requests; updated
+    `assets/showcase-studio-ui.jpg`.
+  - **Verification**: `PYTHONPATH=src python -m pytest tests/test_web_ui.py
+    tests/test_catalog.py tests/test_parity.py tests/test_backend_conformance.py
+    tests/test_new_backends.py -q` (40 passed).
+
 ## 2026-12-12 — HiDPI PBR WebGL2 viewport upgrade & Hunyuan3D-2/2.1 backend adapter
 
 - **Local Web Studio viewport upgraded to full glTF 2.0 PBR + HiDPI**

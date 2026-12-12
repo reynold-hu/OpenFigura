@@ -281,6 +281,23 @@ def make_handler(state: StudioState):
                     if len(parts) == 1:
                         self._send_json(HTTPStatus.OK, _task_detail(state, task_id))
                         return
+                    if len(parts) == 2 and parts[1] == "thumb":
+                        root = state.task_dir(task_id)
+                        candidates = [
+                            root / "render" / "front.png",
+                            root / "render" / "three-quarter.png",
+                            *(sorted((root / "render").rglob("front.png")) if (root / "render").is_dir() else []),
+                            *(sorted(p for p in (root / "input").glob("*")
+                                     if p.is_file() and p.suffix.lower() in ALLOWED_IMAGE_EXTS)
+                              if (root / "input").is_dir() else []),
+                        ]
+                        thumb = next((p for p in candidates if p.is_file()), None)
+                        if thumb is None:
+                            self._send_json(HTTPStatus.NOT_FOUND, {"error": "no thumbnail available"})
+                            return
+                        ctype = mimetypes.guess_type(thumb.name)[0] or "image/png"
+                        self._send_bytes(HTTPStatus.OK, thumb.read_bytes(), ctype)
+                        return
                     if len(parts) == 3 and parts[1] == "files":
                         target = state.task_file(task_id, parts[2])
                         ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
@@ -493,6 +510,32 @@ def make_handler(state: StudioState):
                         lambda: engine.export(Task.open(tdir), dest, fmt=fmt,
                                               artifact=artifact, options=options),
                     )
+                    self._send_json(HTTPStatus.ACCEPTED, job)
+                    return
+
+                if action == "refine-head":
+                    artifact = str(body.get("artifact") or "model.glb")
+                    strength = float(body.get("strength", 1.0))
+                    head_fraction = float(body.get("head_fraction", 0.18))
+                    t_pre = Task.open(tdir)
+                    model_path = t_pre.artifact(artifact)
+                    views_dir = model_path.with_suffix(".svviews")
+                    if not (views_dir / "transforms.json").is_file():
+                        self._send_json(
+                            HTTPStatus.UNPROCESSABLE_ENTITY,
+                            {"error": f"calibrated views {views_dir.name} not found beside {artifact}; "
+                                      "head refinement requires generation views (.svviews)"},
+                        )
+                        return
+                    def _do_refine_head():
+                        t = Task.open(tdir)
+                        roi_name = f"head-roi-{uuid.uuid4().hex[:6]}.png"
+                        roi_res = engine.head_roi(t, artifact=artifact, views=str(views_dir),
+                                                  output=roi_name, head_fraction=head_fraction)
+                        roi_path = t.root / roi_res["output"]
+                        ref_res = engine.refine_texture(t, views_dir, roi_mask=roi_path, strength=strength)
+                        return {"head_roi": roi_res, "refine_texture": ref_res}
+                    job = state.jobs.submit(task_id, "refine-head", _do_refine_head)
                     self._send_json(HTTPStatus.ACCEPTED, job)
                     return
 

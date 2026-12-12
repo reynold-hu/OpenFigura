@@ -7,740 +7,773 @@
 <link rel="icon" type="image/png" href="/static/logo-mark.png" />
 <style>
   :root {
-    --canvas: #f5f7fa;
-    --surface: #ffffff;
-    --surface-subtle: #fafbfc;
-    --surface-ice: #eaf4fb;
-    --surface-ice-2: #d8ecf9;
-    --border: #e4e8ef;
-    --border-strong: #cfd6e2;
+    --stage-bg: radial-gradient(circle at 50% 42%, #f8fafc 0%, #e7eef6 68%, #dce6f2 100%);
+    --glass: rgba(255, 255, 255, 0.86);
+    --glass-solid: #ffffff;
+    --glass-subtle: rgba(244, 247, 251, 0.85);
+    --border: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.16);
     --text: #0f172a;
     --text-2: #475569;
-    --muted: #7c8aa0;
+    --muted: #7b889c;
     --ink: #111318;
     --ink-text: #ffffff;
     --cyan: #0e86a8;
-    --cyan-bright: #1cb0d8;
-    --cyan-soft: rgba(14, 134, 168, 0.10);
+    --cyan-soft: rgba(14, 134, 168, 0.11);
     --green: #0f9d6e;
-    --green-soft: rgba(15, 157, 110, 0.11);
+    --green-soft: rgba(15, 157, 110, 0.12);
     --warn: #b7791f;
     --warn-soft: rgba(214, 158, 46, 0.14);
     --danger: #d13b4b;
-    --danger-soft: rgba(209, 59, 75, 0.10);
-    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
-    --code-bg: #f6f8fb;
-    --code-text: #1e293b;
-    --radius: 12px;
-    --radius-sm: 8px;
+    --danger-soft: rgba(209, 59, 75, 0.12);
+    --shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+    --code-bg: #f4f7fb;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --serif: Georgia, "Noto Serif SC", "Songti SC", serif;
     --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
   [data-theme="dark"] {
-    --canvas: #0b0e13;
-    --surface: #12161f;
-    --surface-subtle: #161b26;
-    --surface-ice: #102533;
-    --surface-ice-2: #143245;
-    --border: #232a38;
-    --border-strong: #313b4f;
+    --stage-bg: radial-gradient(circle at 50% 40%, #1d2330 0%, #11151e 68%, #090c12 100%);
+    --glass: rgba(18, 22, 31, 0.84);
+    --glass-solid: #141923;
+    --glass-subtle: rgba(26, 32, 44, 0.86);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.18);
     --text: #eef2f8;
-    --text-2: #a8b5c8;
-    --muted: #76849b;
+    --text-2: #a5b2c7;
+    --muted: #707d94;
     --ink: #eef2f8;
-    --ink-text: #0c0f14;
+    --ink-text: #0b0e14;
     --cyan: #24b6dc;
-    --cyan-bright: #49cff2;
-    --cyan-soft: rgba(36, 182, 220, 0.14);
+    --cyan-soft: rgba(36, 182, 220, 0.15);
     --green: #2cc990;
-    --green-soft: rgba(44, 201, 144, 0.14);
+    --green-soft: rgba(44, 201, 144, 0.16);
     --warn: #eab308;
-    --warn-soft: rgba(234, 179, 8, 0.14);
+    --warn-soft: rgba(234, 179, 8, 0.16);
     --danger: #f26470;
-    --danger-soft: rgba(242, 100, 112, 0.14);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+    --danger-soft: rgba(242, 100, 112, 0.16);
+    --shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.30);
     --code-bg: #0c1017;
-    --code-text: #cbd5e1;
   }
 
   * { box-sizing: border-box; }
   html, body {
-    height: 100%; margin: 0; background: var(--canvas); color: var(--text);
-    font-family: var(--sans); font-size: 13px; -webkit-font-smoothing: antialiased;
-  }
-  body { display: flex; flex-direction: column; overflow: hidden; }
-
-  /* Subtle dot-grid texture for architectural cards */
-  .dot-bg {
-    background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
-    background-size: 14px 14px;
+    height: 100%; width: 100%; margin: 0; overflow: hidden;
+    font-family: var(--sans); font-size: 13px; color: var(--text);
+    background: var(--stage-bg); -webkit-font-smoothing: antialiased;
   }
 
-  /* ===================== Top Navbar ===================== */
-  header {
-    height: 56px; padding: 0 18px; border-bottom: 1px solid var(--border);
-    background: var(--surface); display: flex; align-items: center; justify-content: space-between;
-    gap: 16px; flex-shrink: 0; z-index: 10;
+  /* ===================== Full-Bleed 3D Stage ===================== */
+  #stage-root {
+    position: fixed; inset: 0; background: var(--stage-bg); z-index: 0;
   }
-  .nav-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .brand-logo {
-    display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text);
-    padding-right: 14px; border-right: 1px solid var(--border); flex-shrink: 0;
+  #stage-root.bg-dark {
+    background: radial-gradient(circle at 50% 40%, #202736 0%, #121722 68%, #0a0d14 100%);
   }
-  .brand-logo img { height: 28px; width: auto; display: block; transition: filter .15s; }
-  [data-theme="dark"] .brand-logo img { filter: invert(1) brightness(1.08); }
-  .brand-tag {
-    font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .4px;
-    padding: 2px 7px; border-radius: 999px; background: var(--surface-ice); color: var(--cyan);
-    border: 1px solid rgba(14, 134, 168, 0.22);
-  }
-
-  .top-tabs { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
-  .top-tab {
-    border: 1px solid transparent; background: transparent; color: var(--text-2);
-    padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 500;
-    cursor: pointer; transition: .15s; white-space: nowrap;
-  }
-  .top-tab:hover { color: var(--text); background: var(--surface-subtle); }
-  .top-tab.active {
-    color: var(--text); font-weight: 600; background: var(--surface-subtle);
-    border-color: var(--border); box-shadow: var(--shadow-sm);
-  }
-
-  .nav-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
-    font-size: 11px; font-weight: 500; border: 1px solid var(--border);
-    background: var(--surface-subtle); color: var(--text-2); white-space: nowrap;
-  }
-  @media (max-width: 1220px) {
-    .hide-compact { display: none !important; }
-  }
-  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-  .pill.ok { color: var(--green); border-color: rgba(15,157,110,.28); background: var(--green-soft); }
-  .pill.ok .dot { background: var(--green); }
-  .pill.cyan { color: var(--cyan); border-color: rgba(14,134,168,.26); background: var(--cyan-soft); }
-  .pill.cyan .dot { background: var(--cyan); }
-  .pill.warn { color: var(--warn); border-color: rgba(183,121,31,.28); background: var(--warn-soft); }
-  .pill.warn .dot { background: var(--warn); }
-  .pill.err { color: var(--danger); border-color: rgba(209,59,75,.30); background: var(--danger-soft); }
-  .pill.err .dot { background: var(--danger); }
-
-  .icon-btn {
-    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
-    background: var(--surface); color: var(--text-2); font-size: 11.5px; font-weight: 500;
-    cursor: pointer; transition: .15s;
-  }
-  .icon-btn:hover { border-color: var(--border-strong); color: var(--text); }
-
-  /* ===================== 3-Column Studio Shell ===================== */
-  main { flex: 1; display: grid; grid-template-columns: minmax(220px, 246px) minmax(0, 1fr) minmax(295px, 330px); min-height: 0; }
-  aside, section { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; }
-
-  .left {
-    border-right: 1px solid var(--border); background: var(--surface-subtle);
-    padding: 14px; display: flex; flex-direction: column; gap: 14px;
-  }
-  .center {
-    display: flex; flex-direction: column; min-height: 0; background: var(--canvas);
-    position: relative;
-  }
-  .right {
-    border-left: 1px solid var(--border); background: var(--surface);
-    padding: 14px; display: flex; flex-direction: column; gap: 12px;
-  }
-
-  /* ===================== Cards & Step Tags ===================== */
-  .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 13px; box-shadow: var(--shadow-sm);
-  }
-  .card-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-bottom: 10px;
-  }
-  .step-tag {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
-    color: var(--cyan); font-family: var(--mono); padding: 2px 8px; border-radius: 6px;
-    background: var(--surface-ice); border: 1px solid rgba(14,134,168,.18);
-  }
-  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin: 0 0 8px; }
-  .card-sub { font-size: 11.5px; color: var(--muted); margin: -4px 0 10px; line-height: 1.45; }
-
-  /* Upload Dropzone */
-  .dropzone {
-    display: block; border: 1.5px dashed var(--border-strong); border-radius: 10px;
-    padding: 16px 12px; text-align: center; cursor: pointer; transition: .15s;
-    background: linear-gradient(180deg, var(--surface-ice) 0%, var(--surface) 100%);
-  }
-  .dropzone:hover, .dropzone.drag {
-    border-color: var(--cyan); background: var(--surface-ice);
-    box-shadow: 0 0 0 3px var(--cyan-soft);
-  }
-  .dropzone input { display: none; }
-  .drop-title { font-weight: 600; color: var(--text); font-size: 12.5px; }
-  .drop-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
-  .preview-thumb {
-    width: 100%; max-height: 116px; object-fit: contain; border-radius: 7px;
-    margin-top: 10px; background: var(--surface); border: 1px solid var(--border); display: none;
-  }
-
-  /* Forms & Buttons */
-  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
-  .field label { font-size: 11px; font-weight: 500; color: var(--text-2); }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  input, select, textarea {
-    width: 100%; padding: 7px 9px; border-radius: var(--radius-sm);
-    border: 1px solid var(--border); background: var(--surface-subtle);
-    color: var(--text); font-family: inherit; font-size: 12px; transition: .12s;
-  }
-  input:focus, select:focus, textarea:focus {
-    outline: none; border-color: var(--cyan); background: var(--surface);
-    box-shadow: 0 0 0 3px var(--cyan-soft);
-  }
-  textarea { resize: vertical; min-height: 58px; }
-
-  button {
-    cursor: pointer; padding: 7px 12px; border-radius: var(--radius-sm);
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
-    font-size: 12px; font-weight: 600; font-family: inherit; transition: .13s;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  }
-  button:hover { border-color: var(--border-strong); background: var(--surface-subtle); }
-  button.primary {
-    background: var(--ink); border-color: var(--ink); color: var(--ink-text);
-    box-shadow: var(--shadow-sm);
-  }
-  button.primary:hover { opacity: .9; }
-  button.cyan-btn {
-    background: var(--cyan); border-color: var(--cyan); color: #fff;
-  }
-  button.cyan-btn:hover { filter: brightness(1.06); }
-  button.good { background: var(--green); border-color: var(--green); color: #fff; }
-  button.danger { background: var(--danger-soft); border-color: rgba(209,59,75,.35); color: var(--danger); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .btn-row { display: flex; gap: 7px; flex-wrap: wrap; }
-
-  /* Explorer Task List */
-  .explorer-head {
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px;
-    color: var(--muted); padding: 0 2px 6px;
-  }
-  .task-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; flex: 1; }
-  .task-item {
-    padding: 9px 10px; border-radius: 9px; border: 1px solid transparent;
-    background: var(--surface); cursor: pointer; display: flex; flex-direction: column;
-    gap: 5px; transition: .13s; box-shadow: var(--shadow-sm);
-  }
-  .task-item:hover { border-color: var(--border-strong); }
-  .task-item.active {
-    border-color: var(--cyan); background: var(--surface-ice);
-    box-shadow: 0 0 0 2px var(--cyan-soft);
-  }
-  .task-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .task-title {
-    font-weight: 600; font-size: 12px; color: var(--text);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .task-meta {
-    font-size: 11px; color: var(--muted); font-family: var(--mono);
-    display: flex; justify-content: space-between; align-items: center; gap: 6px;
-  }
-
-  /* ===================== Center Panes & Glacial 3D Stage ===================== */
-  .pane { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
-  .pane.active { display: flex; flex-direction: column; gap: 14px; }
-
-  .stage-shell {
-    position: relative; flex: 1; min-height: 390px; border-radius: 16px;
-    padding: 10px; border: 1px solid rgba(14,134,168,.24);
-    background:
-      linear-gradient(90deg, rgba(255,255,255,.55) 14px, transparent 14px) 0 0 / 28px 28px,
-      linear-gradient(180deg, #cbe6f7 0%, #e7f4fc 48%, #d2eaf8 100%);
-    box-shadow: var(--shadow-md);
-    display: flex; flex-direction: column;
-  }
-  [data-theme="dark"] .stage-shell {
-    border-color: rgba(36,182,220,.28);
-    background:
-      radial-gradient(circle at 20% 20%, rgba(36,182,220,.14), transparent 45%),
-      linear-gradient(180deg, #0e1722 0%, #111824 100%);
-  }
-
-  .viewport-wrap {
-    position: relative; flex: 1; border-radius: 11px; overflow: hidden;
-    border: 1px solid var(--border);
-    background: radial-gradient(circle at 50% 35%, #232b3a 0%, #121620 78%);
-  }
-  .viewport-wrap.bg-ice {
-    background: radial-gradient(circle at 50% 35%, #ffffff 0%, #dbeefa 82%);
-  }
-  .viewport-wrap.bg-neutral {
+  #stage-root.bg-neutral {
     background: #a6a6a6;
   }
-  canvas#gl { width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas#gl {
+    width: 100%; height: 100%; display: block; cursor: grab;
+  }
   canvas#gl:active { cursor: grabbing; }
 
-  .vp-toolbar {
-    position: absolute; top: 12px; left: 12px; right: 12px;
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    pointer-events: none; flex-wrap: wrap;
+  /* ===================== Floating Top Navbar ===================== */
+  header {
+    position: fixed; top: 12px; left: 14px; right: 14px; height: 48px; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 14px; border-radius: 14px;
+    background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border); box-shadow: var(--shadow-sm);
   }
-  .vp-toolbar > * { pointer-events: auto; }
-  .vp-pill-group {
-    display: inline-flex; align-items: center; gap: 5px; padding: 4px;
-    border-radius: 10px; background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(10px); border: 1px solid rgba(15, 23, 42, 0.10);
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.10);
-    flex-wrap: wrap; max-width: 100%;
-  }
-  [data-theme="dark"] .vp-pill-group {
-    background: rgba(18, 22, 31, 0.88); border-color: rgba(255, 255, 255, 0.10);
-  }
-  .vp-pill-group select, .vp-pill-group button {
-    padding: 3px 8px; font-size: 11px; border-radius: 7px; height: 26px; white-space: nowrap;
-  }
-  .vp-bottom-bar {
-    position: absolute; bottom: 10px; left: 10px; right: 10px;
-    display: flex; justify-content: space-between; align-items: flex-end;
-    gap: 6px; flex-wrap: wrap; pointer-events: none;
-  }
-  .vp-bottom-bar > * { pointer-events: auto; }
-  .vp-status {
-    background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
-    color: #0f172a; padding: 4px 10px; border-radius: 999px;
-    border: 1px solid rgba(15, 23, 42, 0.10); font-size: 10.5px; font-family: var(--mono);
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08); max-width: 100%;
-  }
-  .vp-approval-float {
-    backdrop-filter: blur(8px);
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
-  }
-  [data-theme="dark"] .vp-status {
-    background: rgba(18, 22, 31, 0.88); color: #cbd5e1; border-color: rgba(255,255,255,.10);
+  .nav-left { display: flex; align-items: center; gap: 10px; }
+  .brand-logo { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+  .brand-logo img { height: 25px; width: auto; display: block; transition: filter .15s; }
+  [data-theme="dark"] .brand-logo img { filter: invert(1) brightness(1.08); }
+  .micro-tag {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: .5px;
+    padding: 2px 6px; border-radius: 999px; color: var(--cyan); background: var(--cyan-soft);
   }
 
-  /* Bottom Telemetry Cards (Riven cyan ring gauge + metric cards) */
-  .telemetry-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px;
+  .mode-nav {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+    border-radius: 10px; background: var(--glass-subtle); border: 1px solid var(--border);
   }
-  .t-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
-    padding: 10px 12px; box-shadow: var(--shadow-sm); display: flex;
-    flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+  .mode-btn {
+    border: none; background: transparent; color: var(--text-2); padding: 5px 12px;
+    border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    transition: .14s;
   }
-  .t-card.ring-card {
-    flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px;
+  .mode-btn:hover { color: var(--text); }
+  .mode-btn.active {
+    background: var(--glass-solid); color: var(--text); box-shadow: var(--shadow-sm);
   }
-  .t-label { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-  .t-val { font-size: 16px; font-weight: 700; font-family: var(--mono); color: var(--text); }
-  .t-sub { font-size: 11px; color: var(--text-2); }
 
-  /* Right Segmented Step Tabs */
-  .right-tabs {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
-    padding: 4px; border-radius: 10px; background: var(--surface-subtle);
+  .nav-right { display: flex; align-items: center; gap: 7px; }
+  .status-dot-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+    border-radius: 999px; font-size: 11px; font-weight: 500;
+    background: var(--glass-subtle); border: 1px solid var(--border); color: var(--text-2);
+    white-space: nowrap;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.ok { background: var(--green); }
+  .dot.warn { background: var(--warn); }
+  .dot.err { background: var(--danger); }
+  .dot.cyan { background: var(--cyan); }
+
+  button {
+    cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600;
+    border-radius: 9px; border: 1px solid var(--border); background: var(--glass-solid);
+    color: var(--text); padding: 6px 11px; transition: .13s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+  }
+  button:hover { border-color: var(--border-strong); }
+  button.primary { background: var(--ink); border-color: var(--ink); color: var(--ink-text); }
+  button.primary:hover { opacity: .9; }
+  button.accent { background: var(--cyan); border-color: var(--cyan); color: #fff; }
+  button.accent:hover { filter: brightness(1.07); }
+  button.good { background: var(--green); border-color: var(--green); color: #fff; }
+  button.danger { background: var(--danger-soft); border-color: rgba(209,59,75,.32); color: var(--danger); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+  button.ghost:hover { background: var(--glass-subtle); color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ===================== Left Floating HUD (Asset Info + Ref PiP) ===================== */
+  .hud-top-left {
+    position: fixed; top: 72px; left: 14px; z-index: 20;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 52vw;
+    pointer-events: none;
+  }
+  .hud-top-left > * { pointer-events: auto; }
+  .hud-chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px;
+    border-radius: 10px; background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); box-shadow: var(--shadow-sm); font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .hud-chip select {
+    border: none; background: transparent; color: var(--text); font-weight: 600;
+    font-size: 12px; padding: 0 4px 0 0; cursor: pointer; outline: none; max-width: 195px;
+  }
+  .hud-meta { font-family: var(--mono); font-size: 11px; color: var(--text-2); white-space: nowrap; }
+
+  /* Reference Image PiP */
+  .ref-pip {
+    position: fixed; left: 14px; bottom: 106px; z-index: 20;
+    width: 96px; border-radius: 12px; overflow: hidden;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); box-shadow: var(--shadow);
+    transition: width .18s ease, bottom .18s ease; cursor: pointer; display: none;
+  }
+  @media (max-width: 1240px) {
+    .ref-pip { bottom: 152px; width: 84px; }
+  }
+  .ref-pip.expanded { width: 220px; }
+  .ref-pip img { width: 100%; aspect-ratio: 4/5; object-fit: contain; background: #fff; display: block; }
+  .ref-pip-cap {
+    padding: 4px 7px; font-size: 10px; font-weight: 600; color: var(--text-2);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* ===================== Bottom Viewport Pill + Asset Filmstrip ===================== */
+  .vp-controls-bar {
+    position: fixed; bottom: 106px; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px;
+    border-radius: 12px; background: var(--glass); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); box-shadow: var(--shadow);
+    transition: left .2s ease;
+  }
+  body.panel-open .vp-controls-bar { left: calc(50% - 155px); }
+  .vp-sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
+  .vp-btn {
+    padding: 5px 9px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--text-2); font-size: 11.5px; font-weight: 600;
+  }
+  .vp-btn:hover { color: var(--text); background: var(--glass-subtle); border-color: transparent; }
+  .vp-btn.active { background: var(--ink); color: var(--ink-text); }
+
+  .filmstrip-dock {
+    position: fixed; left: 14px; right: 332px; bottom: 14px; height: 78px; z-index: 20;
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    border-radius: 14px; background: var(--glass); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); box-shadow: var(--shadow);
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; transition: right .2s ease;
+  }
+  body:not(.panel-open) .filmstrip-dock { right: 14px; }
+  .filmstrip-dock::-webkit-scrollbar { height: 4px; width: 0; }
+  .filmstrip-dock::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+  .asset-tile {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 9px;
+    padding: 5px 10px 5px 6px; height: 60px; border-radius: 10px;
+    border: 1.5px solid transparent; background: var(--glass-solid);
+    cursor: pointer; transition: .14s; box-shadow: var(--shadow-sm); min-width: 158px;
+  }
+  .asset-tile:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .asset-tile.active { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-soft); }
+  .asset-thumb {
+    width: 46px; height: 48px; border-radius: 7px; object-fit: cover;
+    background: var(--glass-subtle); border: 1px solid var(--border); flex-shrink: 0;
+  }
+  .asset-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .asset-name {
+    font-size: 11.5px; font-weight: 600; max-width: 118px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .asset-sub { font-size: 10.5px; color: var(--muted); font-family: var(--mono); display: flex; align-items: center; gap: 5px; }
+
+  /* ===================== Floating Right Studio Inspector ===================== */
+  .inspector {
+    position: fixed; top: 72px; right: 14px; bottom: 14px; width: 306px; z-index: 25;
+    display: flex; flex-direction: column; gap: 10px; padding: 12px;
+    border-radius: 16px; background: var(--glass); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); box-shadow: var(--shadow);
+    overflow-y: auto; transition: transform .2s ease, opacity .2s ease;
+  }
+  body:not(.panel-open) .inspector { transform: translateX(330px); opacity: 0; pointer-events: none; }
+
+  .insp-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px;
+    border-radius: 10px; background: var(--glass-subtle); border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .insp-tabs button {
+    padding: 6px 4px; font-size: 11.5px; border: none; background: transparent;
+    color: var(--text-2); border-radius: 7px;
+  }
+  .insp-tabs button.active { background: var(--glass-solid); color: var(--text); box-shadow: var(--shadow-sm); }
+
+  .section { display: none; flex-direction: column; gap: 10px; flex: 1; }
+  .section.active { display: flex; }
+
+  .group {
+    background: var(--glass-solid); border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .group-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; font-weight: 500; color: var(--text-2); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  input, select, textarea {
+    width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--glass-subtle); color: var(--text); font-family: inherit; font-size: 12px;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--cyan); background: var(--glass-solid);
+    box-shadow: 0 0 0 3px var(--cyan-soft);
+  }
+  textarea { min-height: 54px; resize: vertical; }
+
+  .chip-row { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip {
+    padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--glass-subtle); color: var(--text-2);
+    cursor: pointer;
+  }
+  .chip.active { border-color: var(--cyan); background: var(--cyan-soft); color: var(--cyan); }
+
+  details.adv {
+    border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px;
+    background: var(--glass-subtle);
+  }
+  details.adv summary {
+    cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--text-2); user-select: none;
+  }
+  details.adv[open] summary { margin-bottom: 8px; }
+
+  /* Visual QA Row inside Print/QA Tab */
+  .qa-ring-row {
+    display: flex; align-items: center; gap: 11px; padding: 4px 0;
+  }
+  .qa-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .qa-box {
+    padding: 7px 9px; border-radius: 8px; background: var(--glass-subtle);
     border: 1px solid var(--border);
   }
-  .right-tabs button {
-    padding: 6px 4px; font-size: 11px; border-radius: 7px; border-color: transparent;
-    background: transparent; color: var(--text-2); font-weight: 600;
-  }
-  .right-tabs button:hover { color: var(--text); background: var(--surface); }
-  .right-tabs button.active {
-    background: var(--surface); color: var(--text); border-color: var(--border);
-    box-shadow: var(--shadow-sm);
-  }
-  .panel-section { display: none; flex-direction: column; gap: 11px; }
-  .panel-section.active { display: flex; }
+  .qa-box .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .qa-box .v { font-size: 13px; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
 
-  /* Gallery & Ledger */
-  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-  .gallery figure {
-    margin: 0; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 11px; overflow: hidden; box-shadow: var(--shadow-sm);
+  /* Subtle Toast / Collapsible Result Bar inside Inspector */
+  .result-banner {
+    margin-top: auto; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--glass-solid); padding: 8px 10px; font-size: 11.5px;
   }
-  .gallery img { width: 100%; height: 230px; object-fit: contain; background: #e8edf3; display: block; }
-  [data-theme="dark"] .gallery img { background: #141923; }
-  .gallery figcaption { padding: 7px 10px; font-size: 11px; color: var(--text-2); font-family: var(--mono); border-top: 1px solid var(--border); }
-
+  .result-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   pre.log {
-    margin: 0; padding: 10px 11px; border-radius: 9px; background: var(--code-bg);
-    border: 1px solid var(--border); font-family: var(--mono); font-size: 11px;
-    white-space: pre-wrap; word-break: break-word; max-height: 250px; overflow-y: auto;
-    color: var(--code-text); line-height: 1.48;
+    margin: 7px 0 0; padding: 8px; border-radius: 8px; background: var(--code-bg);
+    border: 1px solid var(--border); font-family: var(--mono); font-size: 10.5px;
+    max-height: 190px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    color: var(--text-2); display: none;
   }
+  pre.log.open { display: block; }
+
+  /* ===================== Secondary Full-Screen Overlay Views (Renders / Compare / Ledger) ===================== */
+  .overlay-view {
+    position: fixed; top: 72px; left: 14px; right: 332px; bottom: 106px; z-index: 22;
+    border-radius: 16px; background: var(--glass); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); box-shadow: var(--shadow);
+    padding: 18px; overflow-y: auto; display: none; flex-direction: column; gap: 14px;
+    transition: right .2s ease;
+  }
+  body:not(.panel-open) .overlay-view { right: 14px; }
+  .overlay-view.active { display: flex; }
+
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .gallery figure {
+    margin: 0; border-radius: 12px; overflow: hidden; background: var(--glass-solid);
+    border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+  }
+  .gallery img { width: 100%; height: 240px; object-fit: contain; background: #a6a6a6; display: block; }
+  .gallery figcaption { padding: 7px 10px; font-size: 11px; font-family: var(--mono); color: var(--text-2); }
+
   .ledger-row {
     border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
-    background: var(--surface); box-shadow: var(--shadow-sm);
+    background: var(--glass-solid);
   }
-  .ledger-head {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 11.5px; margin-bottom: 6px;
-  }
+  .ledger-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 11.5px; }
 
-  /* Footer Jobs Bar */
-  .jobs-bar {
-    height: 32px; padding: 0 16px; border-top: 1px solid var(--border);
-    background: var(--surface); font-size: 11px; color: var(--text-2);
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+  /* ===================== New Asset Modal ===================== */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 50; background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center;
   }
-  .job-indicator { display: inline-flex; align-items: center; gap: 7px; }
-  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 420px; max-width: 92vw; border-radius: 18px; padding: 18px;
+    background: var(--glass-solid); border: 1px solid var(--border); box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .dropzone {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 150px; border: 1.5px dashed var(--border-strong); border-radius: 12px;
+    padding: 18px; text-align: center; cursor: pointer; background: var(--glass-subtle);
+    transition: .14s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--cyan); background: var(--cyan-soft); }
+  .dropzone input { display: none; }
+  .dropzone img { max-height: 180px; max-width: 100%; border-radius: 8px; margin-top: 10px; display: none; }
 </style>
 </head>
-<body>
+<body class="panel-open">
+<!-- Full-Bleed 3D WebGL2 Canvas -->
+<div id="stage-root">
+  <canvas id="gl"></canvas>
+</div>
+
+<!-- Floating Top Navbar -->
 <header>
   <div class="nav-left">
     <a class="brand-logo" href="/" title="OpenFigura Local Studio">
       <img src="/static/logo-wordmark.png" alt="OpenFigura" />
-      <span class="brand-tag">STUDIO</span>
+      <span class="micro-tag">STUDIO</span>
     </a>
-    <nav class="top-tabs">
-      <button class="top-tab active" data-center="viewport">Workspace 3D</button>
-      <button class="top-tab" data-center="renders">中性四视图</button>
-      <button class="top-tab" data-center="compare">多候选对比</button>
-      <button class="top-tab" data-center="ledger">可审计账本</button>
-    </nav>
   </div>
+  <nav class="mode-nav">
+    <button class="mode-btn active" data-view="stage">3D 舞台</button>
+    <button class="mode-btn" data-view="renders">中性四视图</button>
+    <button class="mode-btn" data-view="compare">多候选对比</button>
+    <button class="mode-btn" data-view="ledger">可审计账本</button>
+  </nav>
   <div class="nav-right">
-    <span class="pill cyan hide-compact"><span class="dot"></span>100% 本地 · 零云上传</span>
-    <div id="sys-pills" style="display:flex;gap:6px;align-items:center">
-      <span class="pill">探测环境…</span>
-    </div>
-    <button class="icon-btn" id="btn-theme" title="切换明暗主题">碳黑模式</button>
+    <span class="status-dot-pill" id="sys-summary"><span class="dot"></span>探测中…</span>
+    <button class="primary" id="btn-open-new">+ 新建资产</button>
+    <button class="ghost" id="btn-theme" title="切换浅色 / 碳黑主题">暗色</button>
+    <button class="ghost" id="btn-toggle-panel" title="展开 / 收起右侧面板">收起</button>
   </div>
 </header>
 
-<main>
-  <!-- LEFT: Explorer & New Asset -->
-  <aside class="left">
-    <div class="card dot-bg">
-      <div class="card-head">
-        <span class="step-tag">[ 01 ] NEW ASSET</span>
-        <span style="font-size:11px;color:var(--muted)">Image → 3D</span>
-      </div>
-      <label class="dropzone" id="dropzone">
-        <div class="drop-title">拖放或选择参考图</div>
-        <div class="drop-sub">PNG / JPG / WebP · 仅暂存本地工作区</div>
-        <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
-        <img id="preview-thumb" class="preview-thumb" alt="preview" />
-      </label>
-      <div class="field" style="margin-top:9px">
-        <label>任务名称（可选）</label>
-        <input id="new-task-name" placeholder="例如 dark-knight-v1" />
-      </div>
-      <button class="primary" id="btn-create-task" style="width:100%" disabled>创建任务并预检</button>
-    </div>
+<!-- Floating Top-Left Model & Approval Chip -->
+<div class="hud-top-left" id="hud-top">
+  <div class="hud-chip">
+    <select id="artifact-select"></select>
+    <span class="hud-meta" id="vp-tris">—</span>
+  </div>
+  <div class="hud-chip" id="approval-chip">
+    <span class="dot warn" id="approval-dot"></span>
+    <span id="approval-text">pending</span>
+  </div>
+</div>
 
-    <div style="flex:1;display:flex;flex-direction:column;min-height:0">
-      <div class="explorer-head">
-        <span>Explorer · 本地任务</span>
-        <button id="btn-refresh" style="padding:2px 8px;font-size:10.5px;border-radius:6px">刷新</button>
-      </div>
-      <div class="task-list" id="task-list">
-        <div style="color:var(--muted);font-size:12px;padding:8px">暂无任务，请上传参考图创建。</div>
-      </div>
-    </div>
-  </aside>
+<!-- Floating Reference Image PiP -->
+<div class="ref-pip" id="ref-pip" title="点击放大/缩小参考原图">
+  <img id="ref-pip-img" alt="reference" />
+  <div class="ref-pip-cap"><span>参考原图</span><span id="ref-pip-hint">放大</span></div>
+</div>
 
-  <!-- CENTER: Stage & Visual Inspection -->
-  <section class="center">
-    <div class="pane active" id="pane-viewport">
-      <div class="stage-shell">
-        <div class="viewport-wrap" id="vp-wrap">
-          <canvas id="gl"></canvas>
-          <div class="vp-toolbar">
-            <div class="vp-pill-group">
-              <select id="artifact-select" style="width:auto;min-width:130px;max-width:175px"></select>
-              <button id="btn-reset-cam">全身</button>
-              <button id="btn-head-cam" title="聚焦角色头部/脸部近景">头部特写</button>
-              <button id="btn-wire">线框</button>
-              <button id="btn-spin">转盘</button>
-              <button id="btn-stage-bg" title="切换视口背景">背景: 暗棚</button>
-            </div>
+<!-- Floating Bottom-Center Viewport Controls -->
+<div class="vp-controls-bar" id="vp-controls">
+  <button class="vp-btn active" data-shade="pbr">材质</button>
+  <button class="vp-btn" data-shade="clay">白模</button>
+  <button class="vp-btn" data-shade="wire">线框</button>
+  <span class="vp-sep"></span>
+  <button class="vp-btn" id="btn-reset-cam">全身</button>
+  <button class="vp-btn" id="btn-head-cam">头部特写</button>
+  <span class="vp-sep"></span>
+  <button class="vp-btn" id="btn-spin">转盘</button>
+  <button class="vp-btn" id="btn-grid" title="显示/隐藏地面网格">网格</button>
+  <button class="vp-btn" id="btn-stage-bg">棚景: 亮棚</button>
+</div>
+
+<!-- Floating Bottom Asset Thumbnail Filmstrip -->
+<div class="filmstrip-dock" id="task-list">
+  <div style="color:var(--muted);font-size:12px;padding:0 10px">加载本地资产中…</div>
+</div>
+
+<!-- Secondary Overlay Views (Renders / Compare / Ledger) -->
+<div class="overlay-view" id="view-renders">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+      <strong style="font-size:15px">Blender 中性正交四视图</strong>
+      <div style="font-size:12px;color:var(--muted)">真实中性光影下的几何与贴图验收，与原图同屏对照。</div>
+    </div>
+    <button class="primary" id="btn-quick-render">渲染当前模型四视图</button>
+  </div>
+  <div class="gallery" id="render-gallery"></div>
+</div>
+
+<div class="overlay-view" id="view-compare">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div>
+      <strong style="font-size:15px">多候选种子对比 (Compare)</strong>
+      <div style="font-size:12px;color:var(--muted)">对比多个 GLB 的结构、图集暗部比例（排除白眼/无眉坏种）与并排渲染图。</div>
+    </div>
+    <button class="primary" id="btn-run-compare">运行对比</button>
+  </div>
+  <div id="compare-checks" class="chip-row"></div>
+  <div class="gallery" id="compare-gallery"></div>
+  <pre class="log open" id="compare-json" style="max-height:260px">选择至少 2 个 GLB 产物后点击运行对比。</pre>
+</div>
+
+<div class="overlay-view" id="view-ledger">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+      <strong style="font-size:15px">可审计账本 (provenance.json)</strong>
+      <div style="font-size:12px;color:var(--muted)">只增不改 · 完整命令、耗时与 SHA-256 哈希。</div>
+    </div>
+    <span class="status-dot-pill" id="ledger-count">0 entries</span>
+  </div>
+  <div id="ledger-list" style="display:flex;flex-direction:column;gap:8px"></div>
+</div>
+
+<!-- Floating Collapsible Right Studio Inspector -->
+<aside class="inspector">
+  <div class="insp-tabs">
+    <button class="active" data-right="gen">生成</button>
+    <button data-right="mesh">精修/游戏</button>
+    <button data-right="print">打印/质检</button>
+    <button data-right="deliver">审批/导出</button>
+  </div>
+
+  <!-- Tab 1: Generate -->
+  <div class="section active" id="panel-gen">
+    <div class="group">
+      <div class="group-title"><span>图生 3D（本地开源模型）</span><span style="font-family:var(--mono);color:var(--cyan)">0 积分</span></div>
+      <div class="field">
+        <label>生成后端</label>
+        <select id="gen-backend"><option value="pixal3d">pixal3d</option></select>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>随机种子 (Seed)</label>
+          <div style="display:flex;gap:4px">
+            <input id="gen-seed" type="number" value="42" />
+            <button id="btn-rand-seed" title="随机 Seed" style="padding:0 8px">🎲</button>
           </div>
-          <div class="vp-bottom-bar">
-            <div class="vp-status" id="vp-status">未加载 GLB 模型</div>
-            <div id="approval-badge" class="pill warn vp-approval-float"><span class="dot"></span>visual_approval: pending</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="telemetry-grid" id="quick-metrics"></div>
-    </div>
-
-    <div class="pane" id="pane-renders">
-      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px">
-        <div>
-          <strong style="font-size:13px">Blender 中性正交四视图</strong>
-          <div style="font-size:11.5px;color:var(--muted)">所有几何与材质验收以中性光影渲染为准，绝不依赖生成器美化预览。</div>
-        </div>
-        <button class="primary" id="btn-quick-render">渲染当前模型四视图</button>
-      </div>
-      <div class="gallery" id="render-gallery"></div>
-    </div>
-
-    <div class="pane" id="pane-compare">
-      <div class="card">
-        <div class="card-head">
-          <span class="step-tag">COMPARE</span>
-          <span style="font-size:11.5px;color:var(--muted)">结构 + 贴图统计 + 并排对比图</span>
-        </div>
-        <div id="compare-checks" class="btn-row" style="margin-bottom:10px"></div>
-        <button class="primary" id="btn-run-compare">运行多候选对比</button>
-      </div>
-      <div class="gallery" id="compare-gallery"></div>
-      <pre class="log" id="compare-json">选择至少 2 个候选 GLB 后点击运行。</pre>
-    </div>
-
-    <div class="pane" id="pane-ledger">
-      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px">
-        <div>
-          <strong style="font-size:13px">可审计溯源账本 (provenance.json)</strong>
-          <div style="font-size:11.5px;color:var(--muted)">只增不改 · 记录每一次命令、耗时、退出码与 SHA-256 字节哈希。</div>
-        </div>
-        <span id="ledger-count" class="pill cyan">0 entries</span>
-      </div>
-      <div id="ledger-list" style="display:flex;flex-direction:column;gap:9px"></div>
-    </div>
-  </section>
-
-  <!-- RIGHT: Precision Pipeline Controls -->
-  <aside class="right">
-    <div class="right-tabs">
-      <button class="active" data-right="gen">01 生成</button>
-      <button data-right="mesh">02 游戏</button>
-      <button data-right="print">03 打印</button>
-      <button data-right="deliver">04 交付</button>
-    </div>
-
-    <!-- Tab 1: Generate -->
-    <div class="panel-section active" id="panel-gen">
-      <div class="card">
-        <div class="card-head">
-          <span class="step-tag">[ 01 ] GENERATE</span>
-          <span style="font-size:11px;color:var(--muted)">无需 Agent 驱动</span>
         </div>
         <div class="field">
-          <label>生成后端（本地开源模型）</label>
-          <select id="gen-backend"><option value="pixal3d">pixal3d</option></select>
-        </div>
-        <div class="row">
-          <div class="field"><label>Seed</label><input id="gen-seed" type="number" value="42" /></div>
-          <div class="field"><label>分辨率 (res)</label><select id="gen-res"><option value="1024">1024</option><option value="512">512</option></select></div>
-        </div>
-        <div class="row">
-          <div class="field"><label>自动抠图 (matte)</label><select id="gen-matte"><option value="auto">auto</option><option value="off">off</option></select></div>
-          <div class="field"><label>贴图图集 (atlas)</label><select id="gen-atlas"><option value="2048">2048</option><option value="1024">1024</option><option value="4096">4096</option></select></div>
-        </div>
-        <div class="row">
-          <div class="field"><label>步数 (TripoSG/Hi3DGen)</label><input id="gen-steps" type="number" placeholder="默认 50" /></div>
-          <div class="field"><label>CFG (guidance_scale)</label><input id="gen-cfg" type="number" step="0.5" placeholder="默认 7.0 / 3.0" /></div>
-        </div>
-        <div class="btn-row" style="margin-top:4px">
-          <button id="btn-dry-run" style="flex:1">Dry-Run 预演</button>
-          <button class="primary" id="btn-generate" style="flex:1.25">开始本地生成</button>
+          <label>分辨率</label>
+          <select id="gen-res"><option value="1024">1024（高精）</option><option value="512">512（速览）</option></select>
         </div>
       </div>
-      <div class="card" style="flex:1;display:flex;flex-direction:column">
-        <div class="card-title">执行回执 / 预演计划</div>
-        <pre class="log" id="gen-output" style="flex:1">选择或创建任务后，可先点击 Dry-Run 预览计划，再执行本地生成。</pre>
+      <details class="adv">
+        <summary>高级参数（贴图 / 抠图 / 步数 / CFG）</summary>
+        <div class="row2" style="margin-bottom:7px">
+          <div class="field"><label>自动抠图</label><select id="gen-matte"><option value="auto">auto</option><option value="off">off</option></select></div>
+          <div class="field"><label>贴图尺寸</label><select id="gen-atlas"><option value="2048">2048</option><option value="4096">4096</option><option value="1024">1024</option></select></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>步数 (steps)</label><input id="gen-steps" type="number" placeholder="默认 50" /></div>
+          <div class="field"><label>CFG</label><input id="gen-cfg" type="number" step="0.5" placeholder="7.0 / 5.0" /></div>
+        </div>
+      </details>
+      <div class="row2" style="margin-top:2px">
+        <button id="btn-dry-run">预演计划</button>
+        <button class="primary" id="btn-generate">生成 3D</button>
       </div>
     </div>
 
-    <!-- Tab 2: Game & Mesh -->
-    <div class="panel-section" id="panel-mesh">
-      <div class="card">
-        <div class="card-head">
-          <span class="step-tag">[ 02 ] GAME &amp; MESH</span>
-          <span style="font-size:11px;color:var(--muted)">CPU-First</span>
-        </div>
+    <div class="group">
+      <div class="group-title"><span>当前资产概况</span><span id="sum-task-id" style="font-family:var(--mono);text-transform:none">—</span></div>
+      <div class="qa-kv" id="sum-kv">
+        <div class="qa-box"><div class="k">三角面数</div><div class="v" id="sum-tris">—</div></div>
+        <div class="qa-box"><div class="k">生成来源</div><div class="v" id="sum-backend" style="font-size:11.5px">—</div></div>
+        <div class="qa-box"><div class="k">GLB 产物</div><div class="v" id="sum-glbs">0</div></div>
+        <div class="qa-box"><div class="k">人工审批</div><div class="v" id="sum-approval" style="font-size:11.5px">pending</div></div>
+      </div>
+      <div class="row2" style="margin-top:2px">
+        <button id="btn-quick-render">渲染四视图</button>
+        <button id="btn-quick-qa">一键质检</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 2: Refine & Game Mesh -->
+  <div class="section" id="panel-mesh">
+    <div class="group">
+      <div class="group-title"><span>面部/头部贴图精修</span><span style="color:var(--cyan)">ROI 投影</span></div>
+      <div style="font-size:11px;color:var(--text-2);line-height:1.45">
+        将高清参考图五官像素按相机投影回头部贴图（需要同目录存在 <code>.svviews</code>），修复全身生成导致的糊脸/眼部细节缺失。
+      </div>
+      <button class="accent" id="btn-refine-head" style="width:100%">一键精修头部贴图</button>
+    </div>
+
+    <div class="group">
+      <div class="group-title"><span>游戏资产优化</span><span>Blender / Instant Meshes</span></div>
+      <div class="field">
+        <label>场景面数预算</label>
+        <select id="mesh-use-case">
+          <option value="">自定义</option>
+          <option value="game">游戏角色 (20,000 面)</option>
+          <option value="animation">动画绑定 (50,000 面)</option>
+          <option value="vr_ar">VR / AR (20,000 面)</option>
+          <option value="product_display">商品展示 (80,000 面)</option>
+          <option value="print">3D 打印 (保留原面数)</option>
+        </select>
+      </div>
+      <div class="row2">
         <div class="field">
-          <label>场景面数预算预设 (use_case)</label>
-          <select id="mesh-use-case">
-            <option value="">不自动填充</option>
-            <option value="game">game (20,000 tris)</option>
-            <option value="animation">animation (50,000 tris)</option>
-            <option value="vr_ar">vr_ar (20,000 tris)</option>
-            <option value="product_display">product_display (80,000 tris)</option>
-            <option value="print">print (保留原面数)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>网格操作 (operation)</label>
+          <label>操作</label>
           <select id="mesh-op">
-            <option value="optimize">optimize（减面 Decimate）</option>
-            <option value="retopo">retopo（重拓扑 QuadriFlow / Instant Meshes）</option>
-            <option value="uv">uv（Smart UV 展平）</option>
-            <option value="collision">collision（碰撞凸包）</option>
-            <option value="segment">segment（连通分量，仅拓扑）</option>
+            <option value="optimize">减面 Decimate</option>
+            <option value="retopo">重拓扑 Retopo</option>
+            <option value="uv">展 UV</option>
+            <option value="collision">碰撞凸包</option>
+            <option value="segment">拓扑连通分块</option>
           </select>
         </div>
         <div class="field">
-          <label>重拓扑后端</label>
+          <label>后端</label>
           <select id="mesh-backend">
-            <option value="blender-mesh-tools">blender-mesh-tools (Blender CPU)</option>
-            <option value="instant-meshes">instant-meshes (BSD-3 Quad Retopo)</option>
+            <option value="blender-mesh-tools">Blender CPU</option>
+            <option value="instant-meshes">Instant Meshes</option>
           </select>
         </div>
-        <button class="primary" id="btn-mesh" style="width:100%">执行网格处理</button>
       </div>
-
-      <div class="card">
-        <div class="card-title">运行时打包优化 (gltfpack MIT)</div>
-        <div class="row">
-          <div class="field"><label>meshopt 压缩</label><select id="pack-meshopt"><option value="false">关（保留拓扑校验）</option><option value="true">开 (-cc)</option></select></div>
-          <div class="field"><label>顶点量化</label><select id="pack-quantize"><option value="false">关 (-noq 保守)</option><option value="true">开</option></select></div>
-        </div>
-        <div class="field"><label>可选简化比例（内置拓扑回归门禁）</label><input id="pack-ratio" type="number" step="0.05" min="0.05" max="1" placeholder="留空仅无损打包" /></div>
-        <button id="btn-pack" style="width:100%">运行 gltfpack 优化</button>
+      <button class="primary" id="btn-mesh" style="width:100%">执行网格处理</button>
+      <div class="row2">
+        <button id="btn-pivot-ground">脚底归零</button>
+        <button id="btn-pivot-center">几何居中</button>
       </div>
-
-      <div class="card">
-        <div class="card-title">原点对齐 &amp; 中性渲染</div>
-        <div class="btn-row" style="margin-bottom:8px">
-          <button id="btn-pivot-ground" style="flex:1">脚底归零</button>
-          <button id="btn-pivot-center" style="flex:1">几何居中</button>
+      <details class="adv">
+        <summary>gltfpack 运行时压缩 / 渲染参数</summary>
+        <div class="row2" style="margin-bottom:7px">
+          <div class="field"><label>meshopt</label><select id="pack-meshopt"><option value="false">关</option><option value="true">开 (-cc)</option></select></div>
+          <div class="field"><label>量化</label><select id="pack-quantize"><option value="false">关 (-noq)</option><option value="true">开</option></select></div>
         </div>
-        <div class="row">
-          <div class="field"><label>朝向修正 (facing)</label><select id="render-facing"><option value="180">180° (Pixal3D +Y)</option><option value="0">0°</option><option value="90">90°</option><option value="270">270°</option></select></div>
-          <div class="field"><label>采样 (samples)</label><input id="render-samples" type="number" value="32" /></div>
+        <div class="field" style="margin-bottom:7px"><label>简化比例（留空不减面）</label><input id="pack-ratio" type="number" step="0.05" placeholder="例如 0.5" /></div>
+        <button id="btn-pack" style="width:100%;margin-bottom:8px">运行 gltfpack 打包</button>
+        <div class="row2" style="margin-bottom:7px">
+          <div class="field"><label>渲染朝向</label><select id="render-facing"><option value="180">180° (+Y)</option><option value="0">0°</option><option value="90">90°</option><option value="270">270°</option></select></div>
+          <div class="field"><label>采样</label><input id="render-samples" type="number" value="32" /></div>
         </div>
         <button id="btn-render" style="width:100%">渲染中性四视图</button>
-      </div>
-      <pre class="log" id="mesh-output">等待操作…</pre>
+      </details>
     </div>
-
-    <!-- Tab 3: 3D Print & QA -->
-    <div class="panel-section" id="panel-print">
-      <div class="card">
-        <div class="card-head">
-          <span class="step-tag">[ 03 ] 3D PRINT QA</span>
-          <span style="font-size:11px;color:var(--muted)">纯本地只读</span>
-        </div>
-        <div class="row3">
-          <div class="field"><label>成型 X mm</label><input id="pc-bx" type="number" value="220" /></div>
-          <div class="field"><label>成型 Y mm</label><input id="pc-by" type="number" value="220" /></div>
-          <div class="field"><label>成型 Z mm</label><input id="pc-bz" type="number" value="250" /></div>
-        </div>
-        <div class="row">
-          <div class="field"><label>单位缩放 (mm/unit)</label><input id="pc-scale" type="number" value="100" /></div>
-          <div class="field"><label>悬垂阈值 (°)</label><input id="pc-overhang" type="number" value="45" /></div>
-        </div>
-        <div class="btn-row">
-          <button id="btn-inspect" style="flex:1">结构质检 Inspect</button>
-          <button class="primary" id="btn-print-check" style="flex:1.2">打印检查 Print-Check</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Manifold 水密清理 &amp; 平面分件 (Apache-2.0)</div>
-        <div class="row">
-          <div class="field"><label>切割轴 (axis)</label><select id="pp-axis"><option value="auto">auto（最长轴）</option><option value="x">X 轴</option><option value="y">Y 轴</option><option value="z">Z 轴</option></select></div>
-          <div class="field"><label>切面偏移 (offset)</label><input id="pp-offset" placeholder="auto（中点）或数值" /></div>
-        </div>
-        <div class="btn-row">
-          <button id="btn-pp-watertight" style="flex:1">水密清理</button>
-          <button class="cyan-btn" id="btn-pp-split" style="flex:1">平面分件 Split</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">就绪评分 &amp; 综合评估</div>
-        <div class="field">
-          <label>评分模板</label>
-          <select id="score-profile"><option value="default">default（游戏/通用）</option><option value="print">print（3D 打印）</option></select>
-        </div>
-        <div class="btn-row">
-          <button id="btn-score" style="flex:1">就绪分 Score</button>
-          <button id="btn-evaluate" style="flex:1">完整评估 Evaluate</button>
-        </div>
-      </div>
-      <pre class="log" id="print-output">等待操作…</pre>
-    </div>
-
-    <!-- Tab 4: Human Review & Export -->
-    <div class="panel-section" id="panel-deliver">
-      <div class="card">
-        <div class="card-head">
-          <span class="step-tag">[ 04 ] HUMAN REVIEW</span>
-          <span style="font-size:11px;color:var(--muted)">绝不自动审批</span>
-        </div>
-        <div class="field"><label>审批人姓名 / Handle（必填）</label><input id="rev-name" placeholder="例如 Reynold Hu" /></div>
-        <div class="field"><label>验收备注</label><textarea id="rev-note" placeholder="记录视觉检查与选种依据…"></textarea></div>
-        <div class="btn-row">
-          <button class="good" id="btn-approve" style="flex:1">批准 Approve</button>
-          <button class="danger" id="btn-reject" style="flex:1">驳回 Reject</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">多引擎 / 3D 打印导出与正式发布</div>
-        <div class="row">
-          <div class="field">
-            <label>导出格式</label>
-            <select id="exp-fmt">
-              <option value="glb">GLB（通用）</option>
-              <option value="fbx">FBX（游戏引擎）</option>
-              <option value="stl">STL（3D 打印）</option>
-              <option value="obj">OBJ</option>
-              <option value="usd">USD</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>FBX 引擎预设</label>
-            <select id="exp-fbx-preset">
-              <option value="">默认</option>
-              <option value="godot">Godot（已验证）</option>
-              <option value="blender">Blender（已验证）</option>
-              <option value="unity">Unity（约定）</option>
-              <option value="unreal">Unreal（约定）</option>
-            </select>
-          </div>
-        </div>
-        <div class="field"><label>输出子目录（相对任务目录，留空自动命名）</label><input id="exp-dest" placeholder="deliveries/game-export" /></div>
-        <div class="btn-row">
-          <button id="btn-export" style="flex:1">导出 Export</button>
-          <button class="primary" id="btn-publish" style="flex:1.2">正式发布 Publish</button>
-        </div>
-      </div>
-      <pre class="log" id="deliver-output">等待操作…</pre>
-    </div>
-  </aside>
-</main>
-
-<div class="jobs-bar">
-  <div class="job-indicator">
-    <span class="pulse-dot"></span>
-    <span id="job-status">就绪 · 与 CLI / MCP Agent 共享同一引擎与 provenance.json 账本</span>
   </div>
-  <div id="workspace-path" style="font-family:var(--mono);color:var(--muted)"></div>
+
+  <!-- Tab 3: 3D Print & QA -->
+  <div class="section" id="panel-print">
+    <div class="group" id="qa-summary-card">
+      <div class="group-title"><span>资产就绪状态</span><span id="qa-profile-tag">QA</span></div>
+      <div class="qa-ring-row" id="qa-ring-wrap"></div>
+      <div class="qa-kv" id="qa-kv"></div>
+    </div>
+
+    <div class="group">
+      <div class="group-title"><span>3D 打印检查 &amp; Manifold 预处理</span></div>
+      <div class="row3">
+        <div class="field"><label>X mm</label><input id="pc-bx" type="number" value="220" /></div>
+        <div class="field"><label>Y mm</label><input id="pc-by" type="number" value="220" /></div>
+        <div class="field"><label>Z mm</label><input id="pc-bz" type="number" value="250" /></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>缩放 mm/unit</label><input id="pc-scale" type="number" value="100" /></div>
+        <div class="field"><label>悬垂角 (°)</label><input id="pc-overhang" type="number" value="45" /></div>
+      </div>
+      <div class="row2">
+        <button id="btn-inspect">结构质检</button>
+        <button class="primary" id="btn-print-check">打印检查</button>
+      </div>
+      <div class="row2">
+        <button id="btn-score">就绪评分</button>
+        <button id="btn-evaluate">完整评估</button>
+      </div>
+      <details class="adv">
+        <summary>Manifold 水密清理 &amp; 平面分件</summary>
+        <div class="row2" style="margin-bottom:7px">
+          <div class="field"><label>切割轴</label><select id="pp-axis"><option value="auto">auto 最长轴</option><option value="x">X 轴</option><option value="y">Y 轴</option><option value="z">Z 轴</option></select></div>
+          <div class="field"><label>偏移</label><input id="pp-offset" placeholder="auto 中点" /></div>
+        </div>
+        <div class="row2">
+          <button id="btn-pp-watertight">水密清理</button>
+          <button class="accent" id="btn-pp-split">平面分件</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Tab 4: Review & Delivery -->
+  <div class="section" id="panel-deliver">
+    <div class="group">
+      <div class="group-title"><span>人工视觉审批</span><span>不可自动跳过</span></div>
+      <div class="field"><label>审批人</label><input id="rev-name" placeholder="例如 Reynold Hu" /></div>
+      <div class="field"><label>视觉验收备注</label><textarea id="rev-note" placeholder="确认正面/侧面无穿帮…"></textarea></div>
+      <div class="row2">
+        <button class="good" id="btn-approve">批准 Approve</button>
+        <button class="danger" id="btn-reject">驳回 Reject</button>
+      </div>
+    </div>
+    <div class="group">
+      <div class="group-title"><span>多引擎 / 切片软件导出</span></div>
+      <div class="row2">
+        <div class="field">
+          <label>格式</label>
+          <select id="exp-fmt">
+            <option value="glb">GLB</option>
+            <option value="fbx">FBX（游戏引擎）</option>
+            <option value="stl">STL（3D 打印）</option>
+            <option value="obj">OBJ</option>
+            <option value="usd">USD</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>FBX 引擎预设</label>
+          <select id="exp-fbx-preset">
+            <option value="">默认</option>
+            <option value="godot">Godot（已验证）</option>
+            <option value="blender">Blender（已验证）</option>
+            <option value="unity">Unity</option>
+            <option value="unreal">Unreal</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>输出目录（相对任务目录）</label><input id="exp-dest" placeholder="deliveries/export" /></div>
+      <div class="row2">
+        <button id="btn-export">导出 Export</button>
+        <button class="primary" id="btn-publish">正式发布</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collapsible Clean Status / Log Drawer -->
+  <div class="result-banner">
+    <div class="result-head">
+      <span id="status-line" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">就绪 · 100% 本地离线</span>
+      <button class="ghost" id="btn-toggle-log" style="padding:2px 6px;font-size:11px">详情</button>
+    </div>
+    <pre class="log" id="detail-log">等待操作…</pre>
+  </div>
+</aside>
+
+<!-- Clean New Asset Upload Modal -->
+<div class="modal-backdrop" id="modal-new">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:15px">新建本地图生 3D 任务</strong>
+      <button class="ghost" id="btn-close-new" style="padding:3px 8px">✕</button>
+    </div>
+    <label class="dropzone" id="dropzone">
+      <div style="font-weight:600;font-size:13px">拖放或点击上传参考图</div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:4px">PNG / JPG / WebP · 仅保存在本地磁盘，绝不上传云端</div>
+      <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
+      <img id="preview-thumb" alt="preview" />
+    </label>
+    <div class="field">
+      <label>任务名称（可选，留空自动生成时间戳）</label>
+      <input id="new-task-name" placeholder="例如 dark-knight-01" />
+    </div>
+    <div class="row2">
+      <button id="btn-cancel-new">取消</button>
+      <button class="primary" id="btn-create-task" disabled>创建并预检</button>
+    </div>
+  </div>
 </div>
 
 <script>
-// ===================== Offline HiDPI PBR WebGL2 GLB Viewer =====================
-class OfflineGLBViewer {
-  constructor(canvas, statusEl) {
+// ===================== Full-Bleed Studio WebGL2 PBR + Clay + Grid Viewer =====================
+class StudioGLBViewer {
+  constructor(canvas) {
     this.canvas = canvas;
-    this.statusEl = statusEl;
     this.gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.meshes = [];
-    this.yaw = Math.PI + 0.30; this.pitch = 0.12; this.dist = 2.45;
+    this.yaw = Math.PI + 0.28; this.pitch = 0.12; this.dist = 2.6;
     this.panX = 0.0; this.panY = 0.0;
-    this.headFocusY = 0.52;
-    this.wireframe = false; this.spin = false;
+    this.headFocusY = 0.50;
+    this.shadeMode = 'pbr'; // 'pbr' | 'clay' | 'wire'
+    this.showGrid = true;
+    this.spin = false;
     this.dragging = false; this.panning = false; this.lx = 0; this.ly = 0;
-    if (this.gl) this._initGL();
+    this.onStats = null;
+    if (this.gl) { this._initMeshShader(); this._initGridShader(); }
     this._bindEvents();
     this._loop();
   }
-  _initGL() {
+
+  _compile(vs, fs) {
+    const gl = this.gl;
+    const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+    const p = gl.createProgram();
+    gl.attachShader(p, mk(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    return p;
+  }
+
+  _initGridShader() {
+    const gl = this.gl;
+    const vs = `#version 300 es
+      in vec3 aPos;
+      uniform mat4 uMvp;
+      out vec3 vWorld;
+      void main() { vWorld = aPos; gl_Position = uMvp * vec4(aPos, 1.0); }`;
+    const fs = `#version 300 es
+      precision mediump float;
+      in vec3 vWorld;
+      uniform vec3 uGridCol;
+      out vec4 outColor;
+      void main() {
+        float dist = length(vWorld.xz);
+        float fade = smoothstep(3.6, 0.25, dist);
+        outColor = vec4(uGridCol, 0.40 * fade);
+      }`;
+    this.gridProg = this._compile(vs, fs);
+    this.gridMvp = gl.getUniformLocation(this.gridProg, 'uMvp');
+    this.gridCol = gl.getUniformLocation(this.gridProg, 'uGridCol');
+    const lines = [];
+    const N = 14, step = 0.25, y = -0.805;
+    for (let i = -N; i <= N; i++) {
+      const p = i * step, lim = N * step;
+      lines.push(-lim, y, p, lim, y, p);
+      lines.push(p, y, -lim, p, y, lim);
+    }
+    this.gridCount = lines.length / 3;
+    this.gridVao = gl.createVertexArray();
+    gl.bindVertexArray(this.gridVao);
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(this.gridProg, 'aPos');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+  }
+
+  _initMeshShader() {
     const gl = this.gl;
     this.anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
       || gl.getExtension('MOZ_EXT_texture_filter_anisotropic')
@@ -765,6 +798,7 @@ class OfflineGLBViewer {
       uniform sampler2D uBaseTex; uniform int uHasBaseTex; uniform vec4 uBaseFactor;
       uniform sampler2D uMrTex; uniform int uHasMrTex; uniform float uMetalFactor; uniform float uRoughFactor;
       uniform sampler2D uNormTex; uniform int uHasNormTex;
+      uniform int uClayMode;
       out vec4 outColor;
 
       vec3 srgbToLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
@@ -776,12 +810,9 @@ class OfflineGLBViewer {
 
       vec3 perturbNormal(vec3 N, vec3 V, vec2 uv) {
         vec3 mapN = texture(uNormTex, uv).xyz * 2.0 - 1.0;
-        vec3 dp1 = dFdx(-V);
-        vec3 dp2 = dFdy(-V);
-        vec2 duv1 = dFdx(uv);
-        vec2 duv2 = dFdy(uv);
-        vec3 dp2perp = cross(dp2, N);
-        vec3 dp1perp = cross(N, dp1);
+        vec3 dp1 = dFdx(-V); vec3 dp2 = dFdy(-V);
+        vec2 duv1 = dFdx(uv); vec2 duv2 = dFdy(uv);
+        vec3 dp2perp = cross(dp2, N); vec3 dp1perp = cross(N, dp1);
         vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
         vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
         float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);
@@ -795,77 +826,76 @@ class OfflineGLBViewer {
         float NdotH = max(dot(N, H), 0.0);
         float NdotV = max(dot(N, V), 1e-4);
         float VdotH = max(dot(V, H), 0.0);
-        float a = max(rough * rough, 0.045);
+        // Clamp effective roughness floor so ultra-glossy eye/plastic pixels never explode to solid white
+        float r = max(rough, 0.24);
+        float a = r * r;
         float a2 = a * a;
         float denom = (NdotH * NdotH * (a2 - 1.0) + 1.0);
         float D = a2 / (3.14159265 * denom * denom + 1e-5);
-        float k = ((rough + 1.0) * (rough + 1.0)) / 8.0;
+        float k = ((r + 1.0) * (r + 1.0)) / 8.0;
         float G = (NdotV / (NdotV * (1.0 - k) + k)) * (NdotL / (NdotL * (1.0 - k) + k));
         vec3 F0 = mix(vec3(0.04), albedo, metallic);
         vec3 F = F0 + (1.0 - F0) * pow(1.0 - VdotH, 5.0);
-        vec3 spec = (D * G * F) / (4.0 * NdotV * NdotL + 1e-4);
+        vec3 spec = min((D * G * F) / (4.0 * NdotV * NdotL + 1e-4), vec3(1.2));
         vec3 kd = (1.0 - F) * (1.0 - metallic);
-        return (kd * albedo / 3.14159265 + spec) * lightCol * NdotL;
+        return (kd * albedo / 3.14159265 + spec * 0.65) * lightCol * NdotL;
       }
 
       void main() {
         vec3 V = normalize(vViewPos);
         vec3 N = normalize(vNorm);
         if (!gl_FrontFacing) N = -N;
-        if (uHasNormTex == 1) N = perturbNormal(N, V, vUv);
+        if (uClayMode == 0 && uHasNormTex == 1) N = perturbNormal(N, V, vUv);
 
-        vec3 baseLinear = uBaseFactor.rgb;
-        if (uHasBaseTex == 1) {
-          baseLinear *= srgbToLinear(texture(uBaseTex, vUv).rgb);
-        }
-        float rough = clamp(uRoughFactor, 0.08, 1.0);
-        float metallic = clamp(uMetalFactor, 0.0, 1.0);
-        if (uHasMrTex == 1) {
-          vec4 mr = texture(uMrTex, vUv);
-          rough = clamp(rough * mr.g, 0.08, 1.0);
-          metallic = clamp(metallic * mr.b, 0.0, 1.0);
+        vec3 baseLinear = vec3(0.68, 0.70, 0.73);
+        float rough = 0.58;
+        float metallic = 0.0;
+        if (uClayMode == 0) {
+          baseLinear = uBaseFactor.rgb;
+          if (uHasBaseTex == 1) baseLinear *= srgbToLinear(texture(uBaseTex, vUv).rgb);
+          rough = clamp(uRoughFactor, 0.22, 1.0);
+          metallic = clamp(uMetalFactor, 0.0, 1.0);
+          if (uHasMrTex == 1) {
+            vec4 mr = texture(uMrTex, vUv);
+            rough = clamp(rough * mr.g, 0.22, 1.0);
+            metallic = clamp(metallic * mr.b, 0.0, 1.0);
+          }
         }
 
-        // Neutral studio 3-point key/fill/rim + hemisphere IBL approximation
         vec3 Lo = vec3(0.0);
-        Lo += evalLight(N, V, normalize(vec3(0.45, 0.72, 0.88)), vec3(2.35, 2.30, 2.24), baseLinear, metallic, rough);
-        Lo += evalLight(N, V, normalize(vec3(-0.75, 0.35, 0.55)), vec3(1.15, 1.22, 1.32), baseLinear, metallic, rough);
-        Lo += evalLight(N, V, normalize(vec3(0.15, 0.55, -0.85)), vec3(1.10, 1.15, 1.25), baseLinear, metallic, rough);
+        Lo += evalLight(N, V, normalize(vec3(0.45, 0.72, 0.85)), vec3(1.95, 1.92, 1.88), baseLinear, metallic, rough);
+        Lo += evalLight(N, V, normalize(vec3(-0.78, 0.35, 0.55)), vec3(0.95, 1.00, 1.08), baseLinear, metallic, rough);
+        Lo += evalLight(N, V, normalize(vec3(0.15, 0.55, -0.85)), vec3(0.85, 0.90, 0.98), baseLinear, metallic, rough);
 
         float hemi = 0.5 + 0.5 * N.y;
-        vec3 skyCol = vec3(0.36, 0.39, 0.43);
-        vec3 groundCol = vec3(0.18, 0.17, 0.17);
-        vec3 ambient = mix(groundCol, skyCol, hemi) * baseLinear * (1.0 - 0.55 * metallic);
-        // Subtle specular env bounce for metallic/skin sheen
+        vec3 ambient = mix(vec3(0.20, 0.19, 0.20), vec3(0.42, 0.44, 0.48), hemi) * baseLinear * (1.0 - 0.5 * metallic);
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
-        vec3 envSpec = mix(vec3(0.04), baseLinear, metallic) * (0.20 + 0.35 * fresnel) * (1.0 - 0.65 * rough);
+        vec3 envSpec = mix(vec3(0.03), baseLinear, metallic) * (0.14 + 0.22 * fresnel) * (1.0 - 0.6 * rough);
 
         vec3 color = acesToneMap(ambient + Lo + envSpec);
         outColor = vec4(linearToSrgb(color), 1.0);
       }`;
 
-    const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
-    const p = gl.createProgram();
-    gl.attachShader(p, comp(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, comp(gl.FRAGMENT_SHADER, fs));
-    gl.linkProgram(p);
-    this.prog = p;
+    this.prog = this._compile(vs, fs);
+    const gl2 = this.gl;
     this.loc = {
-      pos: gl.getAttribLocation(p, 'aPos'), norm: gl.getAttribLocation(p, 'aNorm'), uv: gl.getAttribLocation(p, 'aUv'),
-      mvp: gl.getUniformLocation(p, 'uMvp'), mv: gl.getUniformLocation(p, 'uMv'), nmat: gl.getUniformLocation(p, 'uNormMat'),
-      baseTex: gl.getUniformLocation(p, 'uBaseTex'), hasBaseTex: gl.getUniformLocation(p, 'uHasBaseTex'), baseFactor: gl.getUniformLocation(p, 'uBaseFactor'),
-      mrTex: gl.getUniformLocation(p, 'uMrTex'), hasMrTex: gl.getUniformLocation(p, 'uHasMrTex'),
-      metalFactor: gl.getUniformLocation(p, 'uMetalFactor'), roughFactor: gl.getUniformLocation(p, 'uRoughFactor'),
-      normTex: gl.getUniformLocation(p, 'uNormTex'), hasNormTex: gl.getUniformLocation(p, 'uHasNormTex'),
+      pos: gl2.getAttribLocation(this.prog, 'aPos'), norm: gl2.getAttribLocation(this.prog, 'aNorm'), uv: gl2.getAttribLocation(this.prog, 'aUv'),
+      mvp: gl2.getUniformLocation(this.prog, 'uMvp'), mv: gl2.getUniformLocation(this.prog, 'uMv'), nmat: gl2.getUniformLocation(this.prog, 'uNormMat'),
+      baseTex: gl2.getUniformLocation(this.prog, 'uBaseTex'), hasBaseTex: gl2.getUniformLocation(this.prog, 'uHasBaseTex'), baseFactor: gl2.getUniformLocation(this.prog, 'uBaseFactor'),
+      mrTex: gl2.getUniformLocation(this.prog, 'uMrTex'), hasMrTex: gl2.getUniformLocation(this.prog, 'uHasMrTex'),
+      metalFactor: gl2.getUniformLocation(this.prog, 'uMetalFactor'), roughFactor: gl2.getUniformLocation(this.prog, 'uRoughFactor'),
+      normTex: gl2.getUniformLocation(this.prog, 'uNormTex'), hasNormTex: gl2.getUniformLocation(this.prog, 'uHasNormTex'),
+      clayMode: gl2.getUniformLocation(this.prog, 'uClayMode'),
     };
   }
+
   _bindEvents() {
     const c = this.canvas;
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('mousedown', e => {
       this.lx = e.clientX; this.ly = e.clientY;
-      if (e.button === 2 || e.shiftKey) { this.panning = true; }
-      else { this.dragging = true; }
+      if (e.button === 2 || e.shiftKey) this.panning = true;
+      else this.dragging = true;
     });
     window.addEventListener('mouseup', () => { this.dragging = false; this.panning = false; });
     window.addEventListener('mousemove', e => {
@@ -873,20 +903,21 @@ class OfflineGLBViewer {
       this.lx = e.clientX; this.ly = e.clientY;
       if (this.panning) {
         const s = this.dist * 0.0018;
-        this.panX += dx * s;
-        this.panY -= dy * s;
+        this.panX += dx * s; this.panY -= dy * s;
       } else if (this.dragging) {
-        this.yaw += dx * 0.01;
-        this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dy * 0.01));
+        this.yaw += dx * 0.009;
+        this.pitch = Math.max(-1.42, Math.min(1.42, this.pitch + dy * 0.009));
       }
     });
     c.addEventListener('wheel', e => {
       e.preventDefault();
-      this.dist = Math.max(0.35, Math.min(8, this.dist * (e.deltaY > 0 ? 1.08 : 0.92)));
+      this.dist = Math.max(0.4, Math.min(8, this.dist * (e.deltaY > 0 ? 1.08 : 0.92)));
     }, { passive: false });
   }
-  reset() { this.yaw = Math.PI + 0.30; this.pitch = 0.12; this.dist = 2.45; this.panX = 0.0; this.panY = 0.0; }
-  focusHead() { this.yaw = Math.PI + 0.12; this.pitch = 0.06; this.dist = 0.92; this.panX = 0.0; this.panY = -this.headFocusY; }
+
+  reset() { this.yaw = Math.PI + 0.28; this.pitch = 0.12; this.dist = 2.6; this.panX = 0.0; this.panY = 0.0; }
+  focusHead() { this.yaw = Math.PI + 0.10; this.pitch = 0.05; this.dist = 0.95; this.panX = 0.0; this.panY = -this.headFocusY; }
+
   clear() {
     const gl = this.gl;
     if (gl) {
@@ -899,15 +930,15 @@ class OfflineGLBViewer {
     }
     this.meshes = [];
   }
+
   async _loadTex(jsonDoc, binBytes, texInfo) {
     if (!texInfo || texInfo.index === undefined) return null;
     const imgDef = jsonDoc.images?.[jsonDoc.textures?.[texInfo.index]?.source];
     if (!imgDef || imgDef.bufferView === undefined) return null;
     const bv = jsonDoc.bufferViews[imgDef.bufferView];
     const slice = binBytes.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
-    const blob = new Blob([slice], { type: imgDef.mimeType || 'image/png' });
     try {
-      const bmp = await createImageBitmap(blob);
+      const bmp = await createImageBitmap(new Blob([slice], { type: imgDef.mimeType || 'image/png' }));
       const gl = this.gl;
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -924,15 +955,16 @@ class OfflineGLBViewer {
       return tex;
     } catch (_) { return null; }
   }
+
   async loadGLB(url) {
     this.clear();
-    if (!this.gl) { this.statusEl.textContent = 'WebGL2 不可用，请切换到「中性四视图」'; return; }
-    this.statusEl.textContent = '正在加载 GLB…';
+    if (!this.gl) { this.onStats?.('WebGL2 不可用'); return; }
+    this.onStats?.('加载中…');
     const resp = await fetch(url);
-    if (!resp.ok) { this.statusEl.textContent = 'GLB 加载失败: ' + resp.status; return; }
+    if (!resp.ok) { this.onStats?.('加载失败'); return; }
     const buf = await resp.arrayBuffer();
     const dv = new DataView(buf);
-    if (dv.getUint32(0, true) !== 0x46546C67) { this.statusEl.textContent = '无效的 GLB 文件'; return; }
+    if (dv.getUint32(0, true) !== 0x46546C67) { this.onStats?.('无效 GLB'); return; }
     let off = 12, jsonDoc = null, binBytes = null;
     while (off + 8 <= buf.byteLength) {
       const len = dv.getUint32(off, true), typ = dv.getUint32(off + 4, true);
@@ -940,7 +972,7 @@ class OfflineGLBViewer {
       else if (typ === 0x004E4942) binBytes = new Uint8Array(buf, off + 8, len);
       off += 8 + len;
     }
-    if (!jsonDoc || !binBytes) { this.statusEl.textContent = 'GLB 缺少 JSON/BIN 块'; return; }
+    if (!jsonDoc || !binBytes) { this.onStats?.('GLB 损坏'); return; }
     const getAcc = (idx) => {
       const acc = jsonDoc.accessors[idx], bv = jsonDoc.bufferViews[acc.bufferView];
       const start = (bv.byteOffset || 0) + (acc.byteOffset || 0);
@@ -948,15 +980,10 @@ class OfflineGLBViewer {
       const stride = bv.byteStride || 0;
       const ct = acc.componentType;
       const Ctor = ct === 5126 ? Float32Array : ct === 5125 ? Uint32Array : ct === 5123 ? Uint16Array : Uint8Array;
-      const elemBytes = Ctor.BYTES_PER_ELEMENT;
-      if (!stride || stride === nComp * elemBytes) {
-        return new Ctor(binBytes.buffer, binBytes.byteOffset + start, acc.count * nComp);
-      }
+      const eb = Ctor.BYTES_PER_ELEMENT;
+      if (!stride || stride === nComp * eb) return new Ctor(binBytes.buffer, binBytes.byteOffset + start, acc.count * nComp);
       const out = new Ctor(acc.count * nComp);
-      for (let i = 0; i < acc.count; i++) {
-        const s = new Ctor(binBytes.buffer, binBytes.byteOffset + start + i * stride, nComp);
-        out.set(s, i * nComp);
-      }
+      for (let i = 0; i < acc.count; i++) out.set(new Ctor(binBytes.buffer, binBytes.byteOffset + start + i * stride, nComp), i * nComp);
       return out;
     };
     let min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], totalTris = 0;
@@ -973,24 +1000,23 @@ class OfflineGLBViewer {
         let norm = prim.attributes.NORMAL !== undefined ? new Float32Array(getAcc(prim.attributes.NORMAL)) : null;
         const uv = prim.attributes.TEXCOORD_0 !== undefined ? new Float32Array(getAcc(prim.attributes.TEXCOORD_0)) : new Float32Array((pos.length / 3) * 2);
         const idx = prim.indices !== undefined ? getAcc(prim.indices) : null;
-        if (!norm) {
-          norm = new Float32Array(pos.length);
-          for (let i = 1; i < norm.length; i += 3) norm[i] = 1;
-        }
+        if (!norm) { norm = new Float32Array(pos.length); for (let i = 1; i < norm.length; i += 3) norm[i] = 1; }
         totalTris += idx ? Math.floor(idx.length / 3) : Math.floor(pos.length / 9);
         rawPrims.push({ pos, norm, uv, idx, matIdx: prim.material });
       }
     }
-    const cx = (min[0] + max[0]) / 2, cy = (min[1] + max[1]) / 2, cz = (min[2] + max[2]) / 2;
+    const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
     const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 1e-4);
     const scale = 1.6 / span;
-    const normHeight = (max[1] - min[1]) * scale;
-    this.headFocusY = normHeight * 0.36;
+    const normH = (max[1] - min[1]) * scale;
+    // Rest feet cleanly on the y = -0.8 studio floor grid
+    const floorY = -0.8;
+    this.headFocusY = floorY + normH * 0.80;
     const gl = this.gl;
     for (const p of rawPrims) {
       for (let i = 0; i < p.pos.length; i += 3) {
         p.pos[i] = (p.pos[i] - cx) * scale;
-        p.pos[i+1] = (p.pos[i+1] - cy) * scale;
+        p.pos[i+1] = (p.pos[i+1] - min[1]) * scale + floorY;
         p.pos[i+2] = (p.pos[i+2] - cz) * scale;
       }
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -1014,20 +1040,23 @@ class OfflineGLBViewer {
       const baseTex = await this._loadTex(jsonDoc, binBytes, pbr.baseColorTexture);
       const mrTex = await this._loadTex(jsonDoc, binBytes, pbr.metallicRoughnessTexture);
       const normTex = await this._loadTex(jsonDoc, binBytes, mat?.normalTexture);
-      const baseFactor = pbr.baseColorFactor || [1, 1, 1, 1];
-      const metalFactor = pbr.metallicFactor !== undefined ? pbr.metallicFactor : (mrTex ? 1.0 : 0.0);
-      const roughFactor = pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : (mrTex ? 1.0 : 0.65);
-      this.meshes.push({ vao, count, idxType, baseTex, mrTex, normTex, baseFactor, metalFactor, roughFactor });
+      this.meshes.push({
+        vao, count, idxType, baseTex, mrTex, normTex,
+        baseFactor: pbr.baseColorFactor || [1, 1, 1, 1],
+        metalFactor: pbr.metallicFactor !== undefined ? pbr.metallicFactor : (mrTex ? 1.0 : 0.0),
+        roughFactor: pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : (mrTex ? 1.0 : 0.65),
+      });
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    this.statusEl.textContent = `PBR HiDPI (${dpr.toFixed(1)}x) · ${totalTris.toLocaleString()} tris`;
+    this.onStats?.(`${totalTris.toLocaleString()} tris`);
   }
+
   _matMul(a, b) {
     const o = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
       o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
     return o;
   }
+
   _loop() {
     requestAnimationFrame(() => this._loop());
     const gl = this.gl; if (!gl) return;
@@ -1036,24 +1065,47 @@ class OfflineGLBViewer {
     const h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (!this.meshes.length) return;
-    if (this.spin && !this.dragging) this.yaw += 0.008;
-    gl.enable(gl.DEPTH_TEST);
-    gl.useProgram(this.prog);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.spin && !this.dragging) this.yaw += 0.007;
+
+    // Slight horizontal offset when right inspector is open so the model centers in the free canvas area
+    const panelOpen = document.body.classList.contains('panel-open');
+    const centerShiftX = panelOpen ? -0.22 : 0.0;
+
     const asp = (this.canvas.width || 1) / (this.canvas.height || 1);
     const f = 1 / Math.tan(Math.PI / 6.5), near = 0.03, far = 40;
     const proj = new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)/(near-far),-1, 0,0,(2*far*near)/(near-far),0]);
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const rotY = new Float32Array([cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1]);
     const rotX = new Float32Array([1,0,0,0, 0,cp,sp,0, 0,-sp,cp,0, 0,0,0,1]);
-    const trans = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, this.panX,this.panY,-this.dist,1]);
+    const trans = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, this.panX + centerShiftX, this.panY + 0.08, -this.dist, 1]);
     const mv = this._matMul(trans, this._matMul(rotX, rotY));
     const mvp = this._matMul(proj, mv);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    // Draw subtle 3D studio floor grid
+    if (this.showGrid) {
+      gl.useProgram(this.gridProg);
+      gl.uniformMatrix4fv(this.gridMvp, false, mvp);
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || $('stage-root').classList.contains('bg-dark');
+      gl.uniform3fv(this.gridCol, isDark ? [0.65, 0.78, 0.92] : [0.22, 0.35, 0.48]);
+      gl.bindVertexArray(this.gridVao);
+      gl.drawArrays(gl.LINES, 0, this.gridCount);
+    }
+
+    if (!this.meshes.length) return;
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.prog);
     const nm = new Float32Array([mv[0],mv[1],mv[2], mv[4],mv[5],mv[6], mv[8],mv[9],mv[10]]);
     gl.uniformMatrix4fv(this.loc.mvp, false, mvp);
     gl.uniformMatrix4fv(this.loc.mv, false, mv);
     gl.uniformMatrix3fv(this.loc.nmat, false, nm);
+    gl.uniform1i(this.loc.clayMode, this.shadeMode === 'clay' ? 1 : 0);
+
     for (const m of this.meshes) {
       gl.bindVertexArray(m.vao);
       gl.uniform4fv(this.loc.baseFactor, m.baseFactor);
@@ -1065,25 +1117,30 @@ class OfflineGLBViewer {
       else { gl.uniform1i(this.loc.hasMrTex, 0); }
       if (m.normTex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, m.normTex); gl.uniform1i(this.loc.normTex, 2); gl.uniform1i(this.loc.hasNormTex, 1); }
       else { gl.uniform1i(this.loc.hasNormTex, 0); }
-      const mode = this.wireframe ? gl.LINES : gl.TRIANGLES;
+      const mode = this.shadeMode === 'wire' ? gl.LINES : gl.TRIANGLES;
       if (m.idxType) gl.drawElements(mode, m.count, m.idxType, 0);
       else gl.drawArrays(mode, 0, m.count);
     }
   }
 }
 
-// ===================== Studio App State & API Plumbing =====================
+// ===================== Studio Controller =====================
 const $ = (id) => document.getElementById(id);
 let currentTask = null;
 let pendingUpload = null;
 let activeJobTimer = null;
 const stageModes = [
-  { cls: '', label: '背景: 暗棚' },
-  { cls: 'bg-ice', label: '背景: 冰蓝' },
-  { cls: 'bg-neutral', label: '背景: 中性灰' },
+  { cls: '', label: '棚景: 亮棚' },
+  { cls: 'bg-dark', label: '棚景: 暗棚' },
+  { cls: 'bg-neutral', label: '棚景: 中性灰' },
 ];
-let stageModeIdx = 0;
-const viewer = new OfflineGLBViewer($('gl'), $('vp-status'));
+let stageIdx = 0;
+
+const viewer = new StudioGLBViewer($('gl'));
+viewer.onStats = (txt) => {
+  $('vp-tris').textContent = txt;
+  if (/[\d,]+\s*tris/i.test(txt)) $('sum-tris').textContent = txt.replace(/\s*tris$/i, '');
+};
 
 async function api(url, opts) {
   const r = await fetch(url, opts);
@@ -1091,209 +1148,84 @@ async function api(url, opts) {
   if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
   return data;
 }
-function setOutput(id, obj) { $(id).textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); }
+
+function setStatus(summary, detailObj) {
+  $('status-line').textContent = summary;
+  if (detailObj !== undefined) {
+    $('detail-log').textContent = typeof detailObj === 'string' ? detailObj : JSON.stringify(detailObj, null, 2);
+  }
+}
+
 function currentArtifact() { return $('artifact-select').value || 'model.glb'; }
 
-// Theme toggle (Light Editorial default <-> Carbon Dark)
+// Top controls
 $('btn-theme').onclick = () => {
   const cur = document.documentElement.getAttribute('data-theme') || 'light';
   const next = cur === 'light' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', next);
-  $('btn-theme').textContent = next === 'light' ? '碳黑模式' : '浅色工作台';
+  $('btn-theme').textContent = next === 'light' ? '暗色' : '浅色';
 };
-$('btn-stage-bg').onclick = () => {
-  stageModeIdx = (stageModeIdx + 1) % stageModes.length;
-  const wrap = $('vp-wrap');
-  wrap.className = 'viewport-wrap ' + stageModes[stageModeIdx].cls;
-  $('btn-stage-bg').textContent = stageModes[stageModeIdx].label;
+$('btn-toggle-panel').onclick = () => {
+  const open = document.body.classList.toggle('panel-open');
+  $('btn-toggle-panel').textContent = open ? '收起' : '面板';
 };
+$('btn-toggle-log').onclick = () => {
+  const open = $('detail-log').classList.toggle('open');
+  $('btn-toggle-log').textContent = open ? '收起' : '详情';
+};
+$('btn-rand-seed').onclick = () => { $('gen-seed').value = Math.floor(Math.random() * 90000) + 1; };
 
-async function loadSystem() {
-  const sys = await api('/api/system');
-  $('workspace-path').textContent = sys.tasks_root;
-  const pix = sys.backends?.pixal3d?.available;
-  const bld = sys.backends?.blender?.available;
-  $('sys-pills').innerHTML = [
-    `<span class="pill ${pix ? 'ok' : 'warn'}"><span class="dot"></span>Pixal3D ${pix ? 'Ready' : 'Off'}</span>`,
-    `<span class="pill ${bld ? 'ok' : 'warn'}"><span class="dot"></span>Blender ${bld ? 'Ready' : 'Off'}</span>`,
-  ].join('');
-  const genBackends = Object.entries(sys.backends || {})
-    .filter(([k, v]) => v.kind === 'generate' && k !== 'unimate')
-    .sort((a, b) => Number(b[1].available) - Number(a[1].available) || a[0].localeCompare(b[0]));
-  $('gen-backend').innerHTML = genBackends.map(([k, v]) =>
-    `<option value="${k}">${k} (${v.available ? '可用' : '未配置'}) · ${v.hardware || 'cpu'}</option>`).join('');
-}
-
-async function loadTasks(selectId) {
-  const data = await api('/api/tasks');
-  const list = $('task-list');
-  if (!data.tasks.length) {
-    list.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px">暂无任务，请上传参考图创建。</div>';
-    return;
-  }
-  list.innerHTML = data.tasks.map(t => {
-    const active = currentTask && currentTask.task_id === t.task_id ? 'active' : '';
-    const app = t.approval?.status || 'pending';
-    const cls = app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : '';
-    return `<div class="task-item ${active}" data-id="${t.task_id}">
-      <div class="task-row-top">
-        <div class="task-title">${t.task_id}</div>
-        <span class="pill ${cls}" style="padding:1px 7px;font-size:10px">${app}</span>
-      </div>
-      <div class="task-meta">
-        <span>${t.artifacts.length} GLB</span>
-        <span>${t.triangles ? t.triangles.toLocaleString() + ' tris' : (t.last_step || 'new')}</span>
-      </div>
-    </div>`;
-  }).join('');
-  list.querySelectorAll('.task-item').forEach(el => {
-    el.onclick = () => selectTask(el.dataset.id);
-  });
-  const target = selectId || (currentTask ? currentTask.task_id : data.tasks[0].task_id);
-  if (target && data.tasks.some(t => t.task_id === target)) await selectTask(target);
-}
-
-function renderTelemetry(task) {
-  const ins = task.inspect || {};
-  const sc = task.scorecard || {};
-  const pc = task.print_check || {};
-  const score = typeof sc.overall === 'number' ? sc.overall : null;
-  const r = 19, circ = 2 * Math.PI * r;
-  const pct = score !== null ? Math.max(0, Math.min(100, score)) : 0;
-  const dash = circ * (1 - pct / 100);
-  const ringSvg = `<svg width="48" height="48" viewBox="0 0 48 48" style="flex-shrink:0">
-    <circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--border)" stroke-width="4.5" />
-    <circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--cyan)" stroke-width="4.5"
-      stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dash.toFixed(1)}"
-      transform="rotate(-90 24 24)" />
-    <text x="24" y="27.5" text-anchor="middle" font-size="11.5" font-weight="700" font-family="ui-monospace,monospace" fill="var(--text)">${score !== null ? score : '—'}</text>
-  </svg>`;
-  $('quick-metrics').innerHTML = `
-    <div class="t-card ring-card">
-      ${ringSvg}
-      <div>
-        <div class="t-label">Readiness Score</div>
-        <div class="t-val" style="font-size:14px">${score !== null ? `${score} / 100` : '未运行'}</div>
-        <div class="t-sub">${sc.verdict || '点击 Score 计算'}</div>
-      </div>
-    </div>
-    <div class="t-card">
-      <div class="t-label">Triangles</div>
-      <div class="t-val">${ins.triangles ? ins.triangles.toLocaleString() : '—'}</div>
-      <div class="t-sub">${ins.has_uv ? 'UV · PBR OK' : '等待质检'}</div>
-    </div>
-    <div class="t-card">
-      <div class="t-label">GLB Inspect</div>
-      <div class="t-val" style="color:${ins.ok === true ? 'var(--green)' : ins.ok === false ? 'var(--danger)' : 'var(--muted)'}">
-        ${ins.ok === true ? '✓ PASS' : ins.ok === false ? '✗ FAIL' : '未运行'}
-      </div>
-      <div class="t-sub">${ins.meshes ? `${ins.meshes} mesh` : 'stdlib 结构校验'}</div>
-    </div>
-    <div class="t-card">
-      <div class="t-label">3D Print Check</div>
-      <div class="t-val" style="color:${pc.ok === true ? 'var(--green)' : pc.ok === false ? 'var(--warn)' : 'var(--muted)'}">
-        ${pc.ok === true ? '✓ READY' : pc.ok === false ? 'ISSUES' : '未运行'}
-      </div>
-      <div class="t-sub">${pc.stats ? `${pc.stats.shells} shell` : '水密/悬垂/体积'}</div>
-    </div>`;
-}
-
-async function selectTask(taskId) {
-  currentTask = await api('/api/tasks/' + encodeURIComponent(taskId));
-  document.querySelectorAll('.task-item').forEach(el => el.classList.toggle('active', el.dataset.id === taskId));
-  const sel = $('artifact-select');
-  const prev = sel.value;
-  sel.innerHTML = currentTask.artifacts.length
-    ? currentTask.artifacts.map(a => `<option value="${a.name}">${a.name} (${(a.bytes/1024/1024).toFixed(2)} MB)</option>`).join('')
-    : '<option value="">尚无 GLB 产物</option>';
-  if (prev && currentTask.artifacts.some(a => a.name === prev)) sel.value = prev;
-  if (sel.value) {
-    viewer.loadGLB(`/api/tasks/${encodeURIComponent(taskId)}/files/artifacts/${encodeURIComponent(sel.value)}`);
-  } else {
-    viewer.clear();
-    $('vp-status').textContent = '尚无 GLB 产物，请在右侧点击「开始本地生成」';
-  }
-  const app = currentTask.approval?.status || 'pending';
-  const badge = $('approval-badge');
-  badge.innerHTML = `<span class="dot"></span>visual_approval: ${app}` + (currentTask.approval?.reviewer ? ` (${currentTask.approval.reviewer})` : '');
-  badge.className = 'pill vp-approval-float ' + (app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : 'warn');
-
-  renderTelemetry(currentTask);
-
-  const gallery = $('render-gallery');
-  const imgs = [
-    ...currentTask.inputs.map(i => ({ label: i.relpath + ' (参考图)', url: `/api/tasks/${encodeURIComponent(taskId)}/files/${i.relpath}` })),
-    ...currentTask.renders.map(r => ({ label: r, url: `/api/tasks/${encodeURIComponent(taskId)}/files/${r}` }))
-  ];
-  gallery.innerHTML = imgs.length ? imgs.map(i => `<figure><img src="${i.url}" /><figcaption>${i.label}</figcaption></figure>`).join('')
-    : '<div style="color:var(--muted)">暂无渲染图，点击上方按钮生成 Blender 中性四视图。</div>';
-
-  $('compare-checks').innerHTML = currentTask.artifacts.map(a =>
-    `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface-subtle)"><input type="checkbox" class="cmp-cb" value="${a.name}" checked style="width:auto" />${a.name}</label>`
-  ).join('') || '<span style="color:var(--muted)">需要至少 2 个 GLB 产物才能对比。</span>';
-  if (currentTask.compare) {
-    setOutput('compare-json', currentTask.compare);
-    const cfiles = currentTask.compare.images?.files || [];
-    $('compare-gallery').innerHTML = cfiles.map(f =>
-      `<figure><img src="/api/tasks/${encodeURIComponent(taskId)}/files/${f}" /><figcaption>${f}</figcaption></figure>`).join('');
-  }
-
-  const entries = currentTask.entries || [];
-  $('ledger-count').textContent = `${entries.length} entries`;
-  $('ledger-list').innerHTML = [...entries].reverse().map(e => {
-    const t = e.utc ? new Date(e.utc * 1000).toLocaleString() : '';
-    const st = e.status ? `<span class="pill ${e.status==='pass'?'ok':e.status==='fail'?'err':''}">${e.status}</span>` : '';
-    return `<div class="ledger-row"><div class="ledger-head"><strong>${e.step}</strong><span style="display:flex;align-items:center;gap:8px;color:var(--muted)">${t} ${st}</span></div><pre class="log" style="max-height:140px">${JSON.stringify(e, null, 2)}</pre></div>`;
-  }).join('');
-}
-
-async function pollJob(job, outputId) {
-  $('job-status').textContent = `运行中: ${job.operation} (${job.job_id}) · 已耗时 ${job.wall_seconds}s`;
-  setOutput(outputId, job);
-  if (activeJobTimer) clearInterval(activeJobTimer);
-  activeJobTimer = setInterval(async () => {
-    try {
-      const latest = await api('/api/jobs/' + encodeURIComponent(job.job_id));
-      $('job-status').textContent = `${latest.status.toUpperCase()}: ${latest.operation} · ${latest.wall_seconds}s`;
-      if (latest.status !== 'running') {
-        clearInterval(activeJobTimer);
-        activeJobTimer = null;
-        setOutput(outputId, latest.status === 'done' ? latest.result : { error: latest.error, wall_seconds: latest.wall_seconds });
-        await loadTasks(job.task_id);
-      }
-    } catch (e) {
-      clearInterval(activeJobTimer);
-      $('job-status').textContent = '轮询失败: ' + e.message;
-    }
-  }, 1500);
-}
-
-// Navigation tabs
-document.querySelectorAll('.top-tab').forEach(btn => btn.onclick = () => {
-  document.querySelectorAll('.top-tab').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+// View switcher (3D Stage vs Overlay Views)
+document.querySelectorAll('.mode-btn').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  $('pane-' + btn.dataset.center).classList.add('active');
+  const v = btn.dataset.view;
+  document.querySelectorAll('.overlay-view').forEach(el => el.classList.remove('active'));
+  if (v !== 'stage') $('view-' + v).classList.add('active');
+  const onStage = (v === 'stage');
+  $('vp-controls').style.display = onStage ? 'inline-flex' : 'none';
+  $('hud-top').style.display = onStage ? 'flex' : 'none';
+  if (!onStage) $('ref-pip').style.display = 'none';
+  else if (currentTask?.inputs?.length) $('ref-pip').style.display = 'block';
 });
-document.querySelectorAll('.right-tabs button').forEach(btn => btn.onclick = () => {
-  document.querySelectorAll('.right-tabs button').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.panel-section').forEach(p => p.classList.remove('active'));
+
+// Inspector tabs
+document.querySelectorAll('.insp-tabs button').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.insp-tabs button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   btn.classList.add('active');
   $('panel-' + btn.dataset.right).classList.add('active');
 });
 
-// Viewport controls
-$('artifact-select').onchange = () => {
-  if (currentTask && currentArtifact()) {
-    viewer.loadGLB(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/files/artifacts/${encodeURIComponent(currentArtifact())}`);
-  }
-};
+// Viewport toolbar
+document.querySelectorAll('[data-shade]').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('[data-shade]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  viewer.shadeMode = btn.dataset.shade;
+});
 $('btn-reset-cam').onclick = () => viewer.reset();
 $('btn-head-cam').onclick = () => viewer.focusHead();
-$('btn-wire').onclick = () => { viewer.wireframe = !viewer.wireframe; $('btn-wire').textContent = viewer.wireframe ? '线框: 开' : '线框'; };
-$('btn-spin').onclick = () => { viewer.spin = !viewer.spin; $('btn-spin').textContent = viewer.spin ? '转盘: 开' : '转盘'; };
+$('btn-spin').onclick = () => { viewer.spin = !viewer.spin; $('btn-spin').classList.toggle('active', viewer.spin); };
+$('btn-grid').classList.add('active');
+$('btn-grid').onclick = () => { viewer.showGrid = !viewer.showGrid; $('btn-grid').classList.toggle('active', viewer.showGrid); };
+$('btn-stage-bg').onclick = () => {
+  stageIdx = (stageIdx + 1) % stageModes.length;
+  $('stage-root').className = stageModes[stageIdx].cls;
+  $('btn-stage-bg').textContent = stageModes[stageIdx].label;
+};
+$('ref-pip').onclick = () => {
+  const ex = $('ref-pip').classList.toggle('expanded');
+  $('ref-pip-hint').textContent = ex ? '缩小' : '放大';
+};
 
-// Upload
+// New Asset Modal
+const openModal = () => $('modal-new').classList.add('open');
+const closeModal = () => $('modal-new').classList.remove('open');
+$('btn-open-new').onclick = openModal;
+$('btn-close-new').onclick = closeModal;
+$('btn-cancel-new').onclick = closeModal;
+$('modal-new').onclick = (e) => { if (e.target === $('modal-new')) closeModal(); };
+
 function handleFile(file) {
   if (!file) return;
   const reader = new FileReader();
@@ -1318,119 +1250,272 @@ $('btn-create-task').onclick = async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...pendingUpload, name: $('new-task-name').value || null }),
     });
-    setOutput('gen-output', res.preflight);
+    closeModal();
     $('new-task-name').value = '';
+    setStatus(`✓ 已创建 ${res.task.task_id} · 预检 ${res.preflight.ok ? '通过' : '有警告'}`, res.preflight);
     await loadTasks(res.task.task_id);
-  } catch (e) { setOutput('gen-output', '错误: ' + e.message); }
+  } catch (e) { setStatus('创建失败: ' + e.message, e.message); }
 };
-$('btn-refresh').onclick = () => loadTasks();
 
-function needTask(outId) {
-  if (!currentTask) { setOutput(outId, '请先在左侧选择或创建一个任务。'); return false; }
+async function loadSystem() {
+  const sys = await api('/api/system');
+  const pix = sys.backends?.pixal3d?.available;
+  const bld = sys.backends?.blender?.available;
+  $('sys-summary').innerHTML = `<span class="dot ${pix && bld ? 'ok' : 'warn'}"></span>Pixal3D ${pix ? '✓' : '·'} · Blender ${bld ? '✓' : '·'}`;
+  const genBackends = Object.entries(sys.backends || {})
+    .filter(([k, v]) => v.kind === 'generate' && k !== 'unimate')
+    .sort((a, b) => Number(b[1].available) - Number(a[1].available) || a[0].localeCompare(b[0]));
+  $('gen-backend').innerHTML = genBackends.map(([k, v]) =>
+    `<option value="${k}">${k} (${v.available ? '可用' : '未配置'})</option>`).join('');
+}
+
+async function loadTasks(selectId) {
+  const data = await api('/api/tasks');
+  const dock = $('task-list');
+  if (!data.tasks.length) {
+    dock.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:0 12px">暂无任务，点击右上角「+ 新建资产」上传参考图。</div>';
+    return;
+  }
+  dock.innerHTML = data.tasks.map(t => {
+    const active = currentTask && currentTask.task_id === t.task_id ? 'active' : '';
+    const app = t.approval?.status || 'pending';
+    const dCls = app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : 'warn';
+    const thumbUrl = `/api/tasks/${encodeURIComponent(t.task_id)}/thumb`;
+    return `<div class="asset-tile ${active}" data-id="${t.task_id}">
+      <img class="asset-thumb" src="${thumbUrl}" onerror="this.style.visibility='hidden'" alt="" />
+      <div class="asset-info">
+        <div class="asset-name">${t.task_id}</div>
+        <div class="asset-sub"><span class="dot ${dCls}"></span>${t.triangles ? Math.round(t.triangles/1000) + 'k' : (t.artifacts.length + ' GLB')}</div>
+      </div>
+    </div>`;
+  }).join('');
+  dock.querySelectorAll('.asset-tile').forEach(el => { el.onclick = () => selectTask(el.dataset.id); });
+  const target = selectId || (currentTask ? currentTask.task_id : data.tasks[0].task_id);
+  if (target && data.tasks.some(t => t.task_id === target)) await selectTask(target);
+}
+
+function renderQA(task) {
+  const ins = task.inspect || {};
+  const sc = task.scorecard || {};
+  const pc = task.print_check || {};
+  const score = typeof sc.overall === 'number' ? sc.overall : null;
+  const r = 18, circ = 2 * Math.PI * r, pct = score !== null ? Math.max(0, Math.min(100, score)) : 0;
+  const dash = circ * (1 - pct / 100);
+  $('qa-ring-wrap').innerHTML = `
+    <svg width="44" height="44" viewBox="0 0 44 44" style="flex-shrink:0">
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--border)" stroke-width="4" />
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--cyan)" stroke-width="4"
+        stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dash.toFixed(1)}"
+        transform="rotate(-90 22 22)" />
+      <text x="22" y="25.5" text-anchor="middle" font-size="11" font-weight="700" font-family="ui-monospace,monospace" fill="var(--text)">${score !== null ? score : '—'}</text>
+    </svg>
+    <div>
+      <div style="font-size:13px;font-weight:700">${score !== null ? `${score} / 100` : '未计算就绪分'}</div>
+      <div style="font-size:11px;color:var(--muted)">${sc.verdict || '点击下方「就绪评分」评估'}</div>
+    </div>`;
+  $('qa-kv').innerHTML = `
+    <div class="qa-box"><div class="k">Inspect</div><div class="v" style="color:${ins.ok===true?'var(--green)':ins.ok===false?'var(--danger)':'var(--muted)'}">${ins.ok===true?'✓ PASS':ins.ok===false?'✗ FAIL':'未运行'}</div></div>
+    <div class="qa-box"><div class="k">Print Check</div><div class="v" style="color:${pc.ok===true?'var(--green)':pc.ok===false?'var(--warn)':'var(--muted)'}">${pc.ok===true?'✓ READY':pc.ok===false?'ISSUES':'未运行'}</div></div>`;
+}
+
+async function selectTask(taskId) {
+  currentTask = await api('/api/tasks/' + encodeURIComponent(taskId));
+  document.querySelectorAll('.asset-tile').forEach(el => el.classList.toggle('active', el.dataset.id === taskId));
+  const sel = $('artifact-select');
+  const prev = sel.value;
+  sel.innerHTML = currentTask.artifacts.length
+    ? currentTask.artifacts.map(a => `<option value="${a.name}">${a.name} (${(a.bytes/1024/1024).toFixed(1)} MB)</option>`).join('')
+    : '<option value="">尚无 GLB</option>';
+  if (prev && currentTask.artifacts.some(a => a.name === prev)) sel.value = prev;
+  if (sel.value) {
+    viewer.loadGLB(`/api/tasks/${encodeURIComponent(taskId)}/files/artifacts/${encodeURIComponent(sel.value)}`);
+  } else {
+    viewer.clear();
+    $('vp-tris').textContent = '尚无模型';
+  }
+
+  // Reference PiP
+  const stageActive = document.querySelector('.mode-btn.active')?.dataset.view === 'stage';
+  if (currentTask.inputs && currentTask.inputs.length && stageActive) {
+    $('ref-pip-img').src = `/api/tasks/${encodeURIComponent(taskId)}/files/${currentTask.inputs[0].relpath}`;
+    $('ref-pip').style.display = 'block';
+  } else {
+    $('ref-pip').style.display = 'none';
+  }
+
+  const app = currentTask.approval?.status || 'pending';
+  $('approval-dot').className = 'dot ' + (app === 'approved' ? 'ok' : app === 'rejected' ? 'err' : 'warn');
+  $('approval-text').textContent = app + (currentTask.approval?.reviewer ? ` · ${currentTask.approval.reviewer}` : '');
+
+  // Asset overview card in Generate tab
+  $('sum-task-id').textContent = currentTask.task_id;
+  $('sum-tris').textContent = currentTask.triangles ? Number(currentTask.triangles).toLocaleString() : '—';
+  const revEntries = [...(currentTask.entries || [])].reverse();
+  const lastGen = revEntries.find(e => e.step === 'generate');
+  $('sum-backend').textContent = lastGen?.backend || (currentTask.artifacts.length ? '外部导入' : '—');
+  $('sum-glbs').textContent = `${currentTask.artifacts.length} 个`;
+  $('sum-approval').textContent = app;
+  $('sum-approval').style.color = app === 'approved' ? 'var(--green)' : app === 'rejected' ? 'var(--danger)' : 'var(--warn)';
+
+  renderQA(currentTask);
+
+  // Renders
+  const imgs = [
+    ...currentTask.inputs.map(i => ({ label: i.relpath + ' (参考原图)', url: `/api/tasks/${encodeURIComponent(taskId)}/files/${i.relpath}` })),
+    ...currentTask.renders.map(r => ({ label: r, url: `/api/tasks/${encodeURIComponent(taskId)}/files/${r}` }))
+  ];
+  $('render-gallery').innerHTML = imgs.length ? imgs.map(i => `<figure><img src="${i.url}" /><figcaption>${i.label}</figcaption></figure>`).join('')
+    : '<div style="color:var(--muted)">暂无中性四视图，点击右上角渲染。</div>';
+
+  // Compare
+  $('compare-checks').innerHTML = currentTask.artifacts.map(a =>
+    `<label class="chip active" style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" class="cmp-cb" value="${a.name}" checked style="width:auto" />${a.name}</label>`
+  ).join('') || '<span style="color:var(--muted)">需要至少 2 个 GLB 产物。</span>';
+  if (currentTask.compare) {
+    $('compare-json').textContent = JSON.stringify(currentTask.compare, null, 2);
+    const cfiles = currentTask.compare.images?.files || [];
+    $('compare-gallery').innerHTML = cfiles.map(f => `<figure><img src="/api/tasks/${encodeURIComponent(taskId)}/files/${f}" /><figcaption>${f}</figcaption></figure>`).join('');
+  }
+
+  // Ledger
+  const entries = currentTask.entries || [];
+  $('ledger-count').textContent = `${entries.length} entries`;
+  $('ledger-list').innerHTML = [...entries].reverse().map(e => {
+    const t = e.utc ? new Date(e.utc * 1000).toLocaleString() : '';
+    return `<div class="ledger-row"><div class="ledger-head"><strong>${e.step}</strong><span style="color:var(--muted)">${t} · ${e.status || ''}</span></div><pre class="log open" style="max-height:130px">${JSON.stringify(e, null, 2)}</pre></div>`;
+  }).join('');
+}
+
+$('artifact-select').onchange = () => {
+  if (currentTask && currentArtifact()) {
+    viewer.loadGLB(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/files/artifacts/${encodeURIComponent(currentArtifact())}`);
+  }
+};
+
+async function pollJob(job) {
+  setStatus(`运行中: ${job.operation} · ${job.wall_seconds}s`, job);
+  if (activeJobTimer) clearInterval(activeJobTimer);
+  activeJobTimer = setInterval(async () => {
+    try {
+      const latest = await api('/api/jobs/' + encodeURIComponent(job.job_id));
+      setStatus(`${latest.status === 'running' ? '运行中' : latest.status === 'done' ? '✓ 完成' : '✗ 失败'}: ${latest.operation} · ${latest.wall_seconds}s`);
+      if (latest.status !== 'running') {
+        clearInterval(activeJobTimer); activeJobTimer = null;
+        setStatus(`${latest.status === 'done' ? '✓' : '✗'} ${latest.operation} (${latest.wall_seconds}s)`,
+                  latest.status === 'done' ? latest.result : { error: latest.error });
+        await loadTasks(job.task_id);
+      }
+    } catch (e) { clearInterval(activeJobTimer); setStatus('轮询失败: ' + e.message); }
+  }, 1500);
+}
+
+function needTask() {
+  if (!currentTask) { setStatus('请先点击右上角「+ 新建资产」或选择下方任务'); return false; }
   return true;
 }
 
-// Generate / Dry-run
+// Actions
 async function runGenerate(dryRun) {
-  if (!needTask('gen-output')) return;
+  if (!needTask()) return;
   try {
     const payload = {
-      backend: $('gen-backend').value,
-      seed: Number($('gen-seed').value),
-      res: Number($('gen-res').value),
-      matte: $('gen-matte').value,
-      atlas: Number($('gen-atlas').value),
-      dry_run: dryRun,
+      backend: $('gen-backend').value, seed: Number($('gen-seed').value),
+      res: Number($('gen-res').value), matte: $('gen-matte').value,
+      atlas: Number($('gen-atlas').value), dry_run: dryRun,
     };
     if ($('gen-steps').value) payload.steps = Number($('gen-steps').value);
     if ($('gen-cfg').value) payload.guidance_scale = Number($('gen-cfg').value);
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/generate`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     });
-    if (dryRun) setOutput('gen-output', res);
-    else pollJob(res, 'gen-output');
-  } catch (e) { setOutput('gen-output', '错误: ' + e.message); }
+    if (dryRun) {
+      setStatus(`预演: ${res.would_proceed ? '可执行' : '已拦截'} · 0 积分`, res);
+      $('detail-log').classList.add('open'); $('btn-toggle-log').textContent = '收起';
+    } else pollJob(res);
+  } catch (e) { setStatus('✗ 生成失败: ' + e.message, e.message); }
 }
 $('btn-dry-run').onclick = () => runGenerate(true);
 $('btn-generate').onclick = () => runGenerate(false);
 
-// Mesh / Pack / Pivot / Render
+$('btn-refine-head').onclick = async () => {
+  if (!needTask()) return;
+  try {
+    const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/refine-head`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artifact: currentArtifact(), strength: 1.0 }),
+    });
+    pollJob(job);
+  } catch (e) { setStatus('✗ 头部精修失败: ' + e.message, e.message); }
+};
+
 $('btn-mesh').onclick = async () => {
-  if (!needTask('mesh-output')) return;
+  if (!needTask()) return;
   try {
     const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/mesh`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        operation: $('mesh-op').value,
-        backend: $('mesh-backend').value,
-        use_case: $('mesh-use-case').value || null,
-        artifact: currentArtifact(),
+        operation: $('mesh-op').value, backend: $('mesh-backend').value,
+        use_case: $('mesh-use-case').value || null, artifact: currentArtifact(),
       }),
     });
-    pollJob(job, 'mesh-output');
-  } catch (e) { setOutput('mesh-output', '错误: ' + e.message); }
+    pollJob(job);
+  } catch (e) { setStatus('✗ 网格处理失败: ' + e.message, e.message); }
 };
 $('btn-pack').onclick = async () => {
-  if (!needTask('mesh-output')) return;
+  if (!needTask()) return;
   try {
-    const params = {
-      meshopt: $('pack-meshopt').value === 'true',
-      quantize: $('pack-quantize').value === 'true',
-    };
+    const params = { meshopt: $('pack-meshopt').value === 'true', quantize: $('pack-quantize').value === 'true' };
     if ($('pack-ratio').value) params.simplify_ratio = Number($('pack-ratio').value);
     const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/pack`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ artifact: currentArtifact(), params }),
     });
-    pollJob(job, 'mesh-output');
-  } catch (e) { setOutput('mesh-output', '错误: ' + e.message); }
+    pollJob(job);
+  } catch (e) { setStatus('✗ 打包失败: ' + e.message, e.message); }
 };
 async function runPivot(mode) {
-  if (!needTask('mesh-output')) return;
+  if (!needTask()) return;
   try {
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/pivot`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode, artifact: currentArtifact() }),
     });
-    setOutput('mesh-output', res);
+    setStatus(`✓ 原点已对齐 (${mode})`, res);
     await loadTasks(currentTask.task_id);
-  } catch (e) { setOutput('mesh-output', '错误: ' + e.message); }
+  } catch (e) { setStatus('✗ Pivot 失败: ' + e.message, e.message); }
 }
 $('btn-pivot-ground').onclick = () => runPivot('ground');
 $('btn-pivot-center').onclick = () => runPivot('center');
 
 async function runRender() {
-  if (!needTask('mesh-output')) return;
+  if (!needTask()) return;
   try {
     const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/render`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        facing: Number($('render-facing').value),
-        samples: Number($('render-samples').value),
+        facing: Number($('render-facing').value), samples: Number($('render-samples').value),
         artifact: currentArtifact(),
       }),
     });
-    pollJob(job, 'mesh-output');
-  } catch (e) { setOutput('mesh-output', '错误: ' + e.message); }
+    pollJob(job);
+  } catch (e) { setStatus('✗ 渲染失败: ' + e.message, e.message); }
 }
 $('btn-render').onclick = runRender;
 $('btn-quick-render').onclick = runRender;
 
-// Print / Manifold / QA
 $('btn-inspect').onclick = async () => {
-  if (!needTask('print-output')) return;
+  if (!needTask()) return;
   try {
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/inspect`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ artifact: currentArtifact() }),
     });
-    setOutput('print-output', res);
+    setStatus(`Inspect ${res.ok ? '✓ 通过' : '✗ 存在问题'} · ${res.triangles?.toLocaleString() || 0} 面`, res);
     await loadTasks(currentTask.task_id);
-  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
+  } catch (e) { setStatus('✗ Inspect 失败: ' + e.message, e.message); }
 };
 $('btn-print-check').onclick = async () => {
-  if (!needTask('print-output')) return;
+  if (!needTask()) return;
   try {
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/print-check`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1438,115 +1523,110 @@ $('btn-print-check').onclick = async () => {
         artifact: currentArtifact(),
         params: {
           build_volume_mm: [Number($('pc-bx').value), Number($('pc-by').value), Number($('pc-bz').value)],
-          unit_scale_mm: Number($('pc-scale').value),
-          overhang_angle_deg: Number($('pc-overhang').value),
+          unit_scale_mm: Number($('pc-scale').value), overhang_angle_deg: Number($('pc-overhang').value),
         },
       }),
     });
-    setOutput('print-output', res);
+    setStatus(`Print-Check ${res.ok ? '✓ 可打印' : '⚠ 需修复'} · ${res.stats?.shells || 0} shells`, res);
     await loadTasks(currentTask.task_id);
-  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
+  } catch (e) { setStatus('✗ Print-Check 失败: ' + e.message, e.message); }
 };
 async function runPrintPrep(operation) {
-  if (!needTask('print-output')) return;
+  if (!needTask()) return;
   try {
     const offRaw = $('pp-offset').value.trim();
-    const params = {
-      axis: $('pp-axis').value,
-      offset: (!offRaw || offRaw === 'auto') ? 'auto' : Number(offRaw),
-      unit_scale_mm: Number($('pc-scale').value),
-    };
     const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/print-prep`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ operation, artifact: currentArtifact(), params }),
+      body: JSON.stringify({
+        operation, artifact: currentArtifact(),
+        params: { axis: $('pp-axis').value, offset: (!offRaw || offRaw === 'auto') ? 'auto' : Number(offRaw), unit_scale_mm: Number($('pc-scale').value) },
+      }),
     });
-    pollJob(job, 'print-output');
-  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
+    pollJob(job);
+  } catch (e) { setStatus('✗ Print-Prep 失败: ' + e.message, e.message); }
 }
 $('btn-pp-watertight').onclick = () => runPrintPrep('watertight');
 $('btn-pp-split').onclick = () => runPrintPrep('split');
 
 $('btn-score').onclick = async () => {
-  if (!needTask('print-output')) return;
+  if (!needTask()) return;
   try {
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/score`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ artifact: currentArtifact(), params: { profile: $('score-profile').value } }),
+      body: JSON.stringify({ artifact: currentArtifact(), params: { profile: 'default' } }),
     });
-    setOutput('print-output', res);
+    setStatus(`✓ Readiness Score: ${res.overall}/100 (${res.verdict})`, res);
     await loadTasks(currentTask.task_id);
-  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
+  } catch (e) { setStatus('✗ Score 失败: ' + e.message, e.message); }
 };
 $('btn-evaluate').onclick = async () => {
-  if (!needTask('print-output')) return;
+  if (!needTask()) return;
   try {
     const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/evaluate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ artifact: currentArtifact(), params: { profile: $('score-profile').value } }),
+      body: JSON.stringify({ artifact: currentArtifact(), params: { profile: 'default' } }),
     });
-    pollJob(job, 'print-output');
-  } catch (e) { setOutput('print-output', '错误: ' + e.message); }
+    pollJob(job);
+  } catch (e) { setStatus('✗ Evaluate 失败: ' + e.message, e.message); }
 };
 
-// Compare
 $('btn-run-compare').onclick = async () => {
-  if (!needTask('compare-json')) return;
+  if (!needTask()) return;
   const arts = [...document.querySelectorAll('.cmp-cb:checked')].map(el => el.value);
   try {
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/compare`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ artifacts: arts }),
     });
-    setOutput('compare-json', res);
+    setStatus(`✓ 对比完成 (${arts.length} 候选)`, res);
     await loadTasks(currentTask.task_id);
-  } catch (e) { setOutput('compare-json', '错误: ' + e.message); }
+  } catch (e) { setStatus('✗ Compare 失败: ' + e.message, e.message); }
 };
 
-// Review / Export / Publish
 async function runReview(verdict) {
-  if (!needTask('deliver-output')) return;
+  if (!needTask()) return;
   try {
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/review`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        verdict,
-        reviewer: $('rev-name').value,
-        note: $('rev-note').value,
-        artifact: currentArtifact(),
-      }),
+      body: JSON.stringify({ verdict, reviewer: $('rev-name').value, note: $('rev-note').value, artifact: currentArtifact() }),
     });
-    setOutput('deliver-output', res);
+    setStatus(`✓ 已记录人工审批: ${verdict}`, res);
     await loadTasks(currentTask.task_id);
-  } catch (e) { setOutput('deliver-output', '错误: ' + e.message); }
+  } catch (e) { setStatus('✗ 审批失败: ' + e.message, e.message); }
 }
 $('btn-approve').onclick = () => runReview('approved');
 $('btn-reject').onclick = () => runReview('rejected');
 
 $('btn-export').onclick = async () => {
-  if (!needTask('deliver-output')) return;
+  if (!needTask()) return;
   try {
     const job = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/export`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         format: $('exp-fmt').value,
         fbx_preset: $('exp-fmt').value === 'fbx' ? ($('exp-fbx-preset').value || null) : null,
-        dest: $('exp-dest').value || null,
-        artifact: currentArtifact(),
+        dest: $('exp-dest').value || null, artifact: currentArtifact(),
       }),
     });
-    pollJob(job, 'deliver-output');
-  } catch (e) { setOutput('deliver-output', '错误: ' + e.message); }
+    pollJob(job);
+  } catch (e) { setStatus('✗ 导出失败: ' + e.message, e.message); }
 };
 $('btn-publish').onclick = async () => {
-  if (!needTask('deliver-output')) return;
+  if (!needTask()) return;
   try {
     const res = await api(`/api/tasks/${encodeURIComponent(currentTask.task_id)}/publish`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dest: $('exp-dest').value || null, artifact: currentArtifact() }),
     });
-    setOutput('deliver-output', res);
+    setStatus('✓ 已正式发布 (不可变交付)', res);
     await loadTasks(currentTask.task_id);
-  } catch (e) { setOutput('deliver-output', '错误: ' + e.message); }
+  } catch (e) { setStatus('✗ 发布失败: ' + e.message, e.message); }
+};
+
+$('btn-quick-render').onclick = () => $('btn-render').click();
+$('btn-quick-qa').onclick = () => {
+  document.querySelector('.insp-tabs button[data-right="print"]')?.click();
+  $('btn-score').click();
 };
 
 loadSystem().then(() => loadTasks());
