@@ -2181,3 +2181,80 @@ Work continues on branch `codex/3d-loop` (worktree
 - **Not done**: no push (branch only, awaiting owner review); same
   real-model caveat as above — no generated GLB in the repo to try this
   against.
+
+### Mac weight-study-01 · three existing rig round trips
+
+Evidence under .local/runs/weight-study-01, registered locally. See repos.txt
+for 11 source revisions (SkinTokens reused), paths and inputs.sha256 for the
+three Blender sources, requirements.txt for the isolated environment.
+From repo root export B=$PWD/.local/runs/weight-study-01 and
+S=$HOME/Desktop/Local/Opensource. Use tools/weight_study/README.md with a
+fresh batch for extraction, solve and Blender evaluation. Logs in
+{bunny,scifi,xiaoman}.{log,solve,render,frames}. Upstream smoke.py on
+$B/removed/meshes recovered 256 constant weights from 16 matches (smoke.log).
+WorkBench original / nearest / inpaint 90-degree stretched-face counts
+0/9213/2763, 10996/12581/7603, 196/196/176 for Xiaoman, scifi, bunny.
+See report.json, comparison.mp4, outputs.sha256. Reference weight L1 increased
+on scifi and bunny. Scifi has 21152 fallback vertices. Visible failures.
+No collision gate change or acceptance, visual approval pending.
+
+$B/env/bin/python $B/cube.py sampled 8192 points and normals per character
+(cube2.out). DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib MPLCONFIGDIR=$B/mpl
+$B/env/bin/python $B/probes.py produced default GarmentCode tee/ (8 panels,
+16 stitches, garment2.out). Initial dependency failures in cube.out and
+garment.out resolved by fpsample and psutil. No garment fitting or neural
+generation. CubePart has a CPU marching cubes fallback, but full checkpoints
+and memory use remain unverified on 16 GB. AniGen example.py calls pipeline.cuda
+and CUBVH has NC components. HoloPart scripts/inference_holopart.py expects
+segmented geometry and CUDA. TRELLIS.2 example.py, SkinTokens demo.py,
+Hunyuan3D-Part XPart/demo.py and SAM body estimator use CUDA. Puppeteer
+animation/model.py defaults to cuda:0. No third-party weights redistributed.
+Only MIT weight code imported. MediaPipe detection misclassified as generation
+caused one conformance failure (tests.log), corrected to postprocess.
+.venv/bin/python -m pytest tests -q passed 732 tests (tests2.log).
+
+### layers-01 · split and hidden-surface diagnostic, rejected
+
+Run tools/layer_study/README.md with B=.local/runs/weight-study-01 and
+fresh output D. Evidence in .local/runs/layers-01, inputs.sha256 rechecked,
+plan.md, v1 *.png normal inset failure, v2/*.log proxy volume checks,
+v2/*/verify.log, full.json, report.json, v2/comparison.mp4, outputs.sha256.
+Blender 5.2.2, 204 source/outfit/proxy/combined renders, decoded 102 movie
+frames with reverse playback. Reopened all three saved blends. Every one
+of 17 poses per case had BVH overlaps. Long-outfit prior fails at cuffs
+and fragmented armour. Hidden proxy is closed at rest but disconnected
+from exposed regions. No generative completion, no visual approval.
+
+### mac-parts-01 · P3-SAM CPU and HoloPart Metal · rejected
+
+Mac real-model experiment. Follow tools/mac_parts/README.md. Local evidence
+.local/runs/mac-parts-01 (catalogued), source and weights hash manifests,
+versions.txt, cpu-test.log (2.86e-6 max sparse/dense error), p3b.log,
+dense/p3.log, enc2.log, bunny.enc, scifi.enc, complete.log, finish.log,
+guard.log, report.json, dense/{comparison,filtered}.mp4. Existing Blender
+rigs used without manual repairs. First weight and dependency probes failed,
+resumed downloads verified against all four LFS digests. Machine sleep affected
+wall time, so do not treat the logged durations as speed benchmarks.
+Local checkout copies retain notices. See prepare.py for the Mac patch steps.
+No model weights or upstream trees included in the distributable tool.
+
+49,152 samples and 144 prompts yielded 12/3/13 parts on Xiaoman/scifi/bunny.
+All 28 were processed with 12 diffusion steps and dense 64^3 decoding. All
+closed by edge test, yet many fragments. Blender reopened all raw outputs.
+Cross-part BVH contacts 17/17, 0/17, 17/17, respectively. Scifi geometry loss
+invalidates the apparent zero. Screening kept 0/12, 0/3 and 5/13. All others
+use original segmented geometry in filtered movie only. No artistic approval.
+
+### mac-parts-02 · input visibility versus compute budget · rejected
+
+Follow tools/mac_parts/README.md exterior study. Batch .local/runs/mac-parts-02
+contains raw.log, visibility.log, visible.log, run.log, smooth.log, report.json,
+steps.png, exterior.png, fixed.mp4 and outputs.sha256. Original inputs and
+weights rechecked. Raw 12/64 shirt reproduced original faces and vertices.
+12/25/50 steps produced 103/111/113 components. Raw 128 cubed produced 471.
+Exterior-only 64 cubed gave 10 shirt and 6 trouser components. Only bunny
+part 11 passed geometry at both exterior resolutions. Original P3 pieces stay
+elsewhere. Blender 17 raised-arm poses, changed parts only, identical 128 cubed
+geometry. Frame 17 doubled-edge strain counts with absolute increase >0.2%
+height fell from 429 to 0 for Xiaoman, 156 to 112 bunny, 1837 to 748 scifi.
+All had BVH intersections including seam contacts on every frame. No release.

@@ -153,3 +153,11 @@ golden/参考图/权重，验收前不替换基线；硬件和许可受限项如
 验收进展（10-09 深夜）：首批人工 visual_approval 已签发——Q版小满脸部精修
 「看着不错」；silver-scarf/dark-knight 复杂角色「质量还可以」→贴图后「很好」，
 范围限该三例，已知瑕疵（银巾睫毛区涂抹）仍挂账。
+
+- weight-study-01 · 三角色蒙皮回迁对照已完成。见 .local/runs/weight-study-01/report.json 和 comparison.mp4。禁止据此替换原绑定，视觉待验收。
+
+- layers-01 为衣物分层实验，三例重开验证均拒绝。下一步独立衣物边界与姿态约束拟合，勿用代理体替换原件。
+
+- mac-parts-01 · P3-SAM CPU 与 HoloPart MPS 跑通 28 件。小满和科幻补全全部被拒，兔子仅保留 5 件。见 dense/filtered.mp4。
+
+- mac-parts-02 外露面与权重补全实验已跑，抬臂拉丝改善，衣摆、裤脚与接触仍拒绝。见 fixed.mp4。

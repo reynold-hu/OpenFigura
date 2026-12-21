@@ -86,7 +86,7 @@ def convex_hull(points):
 
 class FaceAlignBackend:
     id = 'mediapipe-face'
-    kind = 'generate'
+    kind = 'postprocess'  # Image-space landmarks, no generated 3D mesh.
 
     def capabilities(self) -> Capabilities:
         if importlib.util.find_spec('mediapipe') is None:
