@@ -161,3 +161,5 @@ golden/参考图/权重，验收前不替换基线；硬件和许可受限项如
 - mac-parts-01 · P3-SAM CPU 与 HoloPart MPS 跑通 28 件。小满和科幻补全全部被拒，兔子仅保留 5 件。见 dense/filtered.mp4。
 
 - mac-parts-02 外露面与权重补全实验已跑，抬臂拉丝改善，衣摆、裤脚与接触仍拒绝。见 fixed.mp4。
+
+- mac-parts-03 局部补面保留材质和蒙皮，大量切边未闭合，科幻源网格拒绝。见 guard/comparison.mp4。

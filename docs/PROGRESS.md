@@ -2258,3 +2258,12 @@ elsewhere. Blender 17 raised-arm poses, changed parts only, identical 128 cubed
 geometry. Frame 17 doubled-edge strain counts with absolute increase >0.2%
 height fell from 429 to 0 for Xiaoman, 156 to 112 bunny, 1837 to 748 scifi.
 All had BVH intersections including seam contacts on every frame. No release.
+
+### mac-parts-03 · local caps on original materials · rejected
+Follow tools/mac_parts/README.md local cut closure. Evidence under .local/runs/mac-parts-03
+in seams.log, caps.log, *.guard.log, guard/*/stats.json, guard/comparison.mp4,
+outputs.sha256 and report.json. First pass contact counts used triangle indices
+for source polygons, superseded by polygon-aware retest. Across 17 poses no retained
+cap crossings with non-neighbour source surfaces. Xiaoman 63 new triangles,
+20342 to 20239 open edges. Bunny 101, 948 to 841. Maximum pose errors below
+2.4e-7. High-boundary scifi rejected before capping. No full collision or art approval.

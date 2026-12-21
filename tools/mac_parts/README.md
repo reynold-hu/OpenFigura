@@ -92,3 +92,20 @@ samples, preserving the original part frame. Reuse the same latent for both
 decode resolutions. The second comparison uses identical geometry, expanding
 L1 weight jumps over 0.55 by two graph rings for MIT weight inpainting.
 Do not infer collision safety from reduced stretching. Contacts include seams.
+
+## Local cut closure experiment
+
+Use the original B and D above, T pointing at this directory and a new empty
+A batch under .local/runs. Install mapbox-earcut 2.1.0 into A/deps, prepend
+that directory to PYTHONPATH and export A. Run bash "$T/local_caps.sh".
+Register the report.json with the local catalog. The Blender worker uses
+the actual input rig, preserving its active UV coordinates and original weights.
+Only vertices with identical positions and weights are joined. The partition
+uses smoothed label scores from P3-SAM, not reconstructed HoloPart geometry.
+Reject highly open source geometry, branches, nonplanar or high weight-spread
+rings and disks crossing unrelated surfaces. Review the retained triangles in
+guard/<case>/seams.blend. New lining faces are diagnostic orange. Inspect
+guard/comparison.mp4. Each input has 17 poses, played forward then reversed.
+The guard tests new cap contacts only, excluding shared vertices. It does
+not test source self-intersections, cloth clearance or exposed holes after
+removing a garment. Boundary edge counts include both sides of a cut.
