@@ -2784,3 +2784,59 @@ produced 996628 GLB triangles, 49247672 bytes and a clean validator report.
 The imported geometry still had 5 collision frames and peaked at 4048 doubled
 edges. Keep this diagnostic separate from the original. The local trial
 directory game-pack-lossless names the experiment only. Output is not lossless.
+
+## game-p0-01 · Articulated eyes and motion-conditioned scans
+
+Local batch `.local/runs/game-p0-01`. Input scans are the static GLBs
+from `fullbody-02/tasks/young/artifacts/model.glb` and
+`face-precision-01/senior/artifacts/model-refined.glb`. No regeneration or
+manual face edit. Run `openfigura fullbody TASK --finish` in a fresh task
+with the scan staged as model.glb. See final.sh, retry.sh and mcp_replay.py.
+Use young-fixed.json and senior-fixed.json as the final results. The earlier
+senior CLI invocation recorded an audit script hash before the eye audit
+was added. The subsequent stdio MCP replay with the final worker reproduced
+the exact GLB. The fresh reports and report.py verify worker, source, audit
+and rendered candidate hashes. confirm.log records
+matching original body animation buffers and both original image streams.
+
+Manifold 4.0.0 Mesh properties kept UV/normal/weight data. The existing
+print pipeline drops skin and UV. The local RobustSkinWeightsTransferCode
+a60263c17f38625b98a62bea09c91f61f7b865f0 needs a donor. These scans have
+none. Forma 7da841b8813e06082d213ae7520047cfb543ee15 uses kit-specific lash
+indices. Used existing UV rasterization with OpenCV contours, generated
+globe and morph strips, and a Numba weight projection on the sampled clip.
+No kit or foreign source copied. Initial collapsed socket layers are recorded
+in young.json and senior.json. review-young/eyes-bvh.json shows why a
+vertex-radius check alone missed globe crossings. Keep those negative trials.
+
+| Measured result | Xiaoman | Silver scarf |
+| --- | ---: | ---: |
+| Body overused edges, before to after | 6527 to 0 | 3181 to 0 |
+| Body collapsed edges, before to after | 124 to 0 | 196 to 0 |
+| Body open edges | 0 to 0 | 0 to 0 |
+| Body contact frames, 120 + loop sample | 0 to 0 | 5 to 0 |
+| Peak doubled edges | 3441 to 0 | 3664 to 0 |
+| Largest audited edge ratio after | 1.820 | 1.823 |
+| Globe versus lid frames with contact | 0 | 0 |
+| Total GLB triangles including eyes | 1010742 | 1036022 |
+
+Rechecked the old young base via before-audit.py in Blender, old-young/audit.json.
+Senior base SHA matched face-precision-01/verified/motion.glb. Each finished
+body was sampled in Blender 121 times against 11 pairs in both current
+and frozen pre-conditioning labels on the repaired topology. Both were
+clear, including the endpoint. Four eye pairs tested separately. No guarantee
+for subframes, mixed faces, upper arms, socket contact, adjacent parts, other
+clips or cloth folds. The sleeve rest offset changes silhouette. The garment
+still bends with the legs. Rims and eye shading need art review. No new LOD,
+quad retopology, facial performance rig, Unity or Unreal acceptance.
+
+See review-fixed/ and review-senior/ for motion.blend, motion.glb, render.log,
+eye-track.json, validator.json and godot.log. Commands compare.sh,
+review-fixed.sh, encode.py and godot/play.gd. Godot 4.7.2 observed 19 bones,
+5 seconds, 6 degree gaze, 9 frames with all four lids closed and zero elbow
+loop error. Khronos validator reported zero errors and warnings. See
+face.mp4 (16 samples from 42 frames, half speed) and body.mp4 (40 distinct
+time samples at 8 Hz, encoded at 24 fps over 5 seconds). Left base, right
+finished. Same scene with objects horizontally separated. Human approval
+pending. `.venv/bin/python -m pytest -q tests` returned 774 passed in
+all-final.log using the optional character dependencies.

@@ -16,6 +16,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+character = ["openfigura[fullbody]", "opencv-contrib-python>=4.8", "manifold3d>=4,<5", "numba>=0.61"]
 fullbody = ["numpy>=1.26", "scipy>=1.11", "Pillow>=10"]
 mcp = ["mcp>=1.2"]
 detail = ["numpy>=1.26", "Pillow>=10", "scipy>=1.11"]

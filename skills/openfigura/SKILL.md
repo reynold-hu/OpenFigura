@@ -111,3 +111,10 @@ For motion LOD trials use `figura_pack` with `keep_animation_sampling=true`
 inside `params`. Check actual triangle counts, topology, per-frame collisions,
 edge stretch, face close-ups and target-engine playback for each output.
 A pack pass alone does not clear an animation rejection.
+
+For a standing human with two visible dark eyes, the optional character extra
+supports `figura_fullbody(finish=true, profile="humanoid")`. Keep base.glb,
+motion.glb and audit.json. Compare `binding.topology` against `finish.topology`.
+Report current and frozen-label contacts, eye contacts and peak doubled edges.
+Look at the blink, gaze, wrist clearance, soles and hem in Blender. The
+procedural eyes may change expression. Review every exported LOD separately.

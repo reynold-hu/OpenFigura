@@ -244,3 +244,11 @@ DMS46 的二维标签仅供复核，机甲和头发误判明显。见 docs/mater
 squat.mp4、budget.png 和 report.json。眼部仍为贴图。全身动画的首尾交叉、
 衣物拉伸尚未通过。15.4 万面版本拓扑退化被隔离。下一步先分离袖口与躯干
 粘连，修复休止姿势，再做分区保护的减面及表情测试。保持原版分区和阈值。
+
+## game-p0-01
+
+以 .local/runs/game-p0-01/report.json、young-fixed.json、senior-fixed.json
+为准。小满 review-fixed 和银围巾 review-senior 为最终版本。face.mp4 和
+body.mp4 左旧右新。两种分区的身体检查及眼球眼睑逐帧检查均通过，仍待美术
+认可。不要使用旧 review-young。下一步检查肩腋、袖内、眼窝、上下眼睑之间
+及帧间接触，补服装独立运动、补面法线、四边面环线及游戏 LOD。

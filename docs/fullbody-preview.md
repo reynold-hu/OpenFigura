@@ -142,3 +142,55 @@ beards, high collars, masks and unusual proportions independently.
 No expression rig or skin appearance is inferred. Changing dominant bone
 weights can change audit regions. Compare fixed original regions when
 assessing collision improvements.
+
+## Optional character finishing
+
+For a dense, textured, upright human with two dark visible iris regions use
+the character extra and Blender. The original humanoid path stays available.
+
+```sh
+python -m pip install -e ".[character,mcp]"
+openfigura fullbody TASK --profile humanoid --artifact model.glb --finish
+```
+
+For MCP pass `finish=true` to `figura_fullbody`. The tool stores a newly
+bound `base.glb` next to `motion.glb`. Keep both files. The existing
+`binding` fields describe the base, `finish` describes the candidate and
+`audit` describes the latter after importing it into Blender.
+
+- Manifold resolves shared edge fans while carrying UV, normal and weight
+  properties. It can excise a thin sole bridge. A capped sleeve in a narrow
+  stance gets a lateral rest offset of up to 2.3% of height. Check the hands,
+  armpit, elbows and coat from the side. This changes rest geometry.
+- Connected shoe components guide left and right leg influences. A bounded
+  solver adjusts the four largest joint influences against the supplied
+  motion. The original body keyframes remain intact. Re-audit other clips.
+- The UV rasterizer and OpenCV find dark contours in an orthographic head
+  view. Ambiguous pairs fail. Each eye is a separate rotating mesh under
+  Head. Upper and lower lid strips have HalfBlink and Blink morphs. Iris
+  shading and highlights are procedural. The eye sockets are recessed. The
+  original texture stays embedded. This can change expression and leave
+  visible rims. Head angle, eye colour, bangs or glasses can defeat the fit.
+- Check `finish.topology` on the skinned body. The lids intentionally have
+  free margins. This pass preserves a dense triangle surface. It supplies
+  neither production quad loops nor an independent cloth or oral rig.
+- The Blender audit tests the original 11 region pairs with both current
+  weights and frozen pre-conditioning labels on the repaired connectivity.
+  The eye test adds four globe versus lid pairs including the closure pose.
+  It does not cover adjacent body regions, eye versus socket, within-garment
+  self-intersection or subframes. A clean result remains `needs_review`.
+
+Use a new review directory. The script saves the standalone candidate,
+then imports the baseline for paired render frames, baseline on the left.
+
+```sh
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P tools/body_first/character_review.py -- DIAGNOSTIC_DIR NEW_REVIEW_DIR
+godot --headless --path EMPTY_GODOT_PROJECT \
+  -s /absolute/path/to/tools/body_first/character_check.gd -- /absolute/path/to/motion.glb
+```
+
+The Godot check samples the elbow loop, gaze and lid morphs. Run structural
+validation and inspect the actual art before distribution. Budget seven
+draws for the current experimental export. Do not ship a packed version
+without repeating the skin, morph, animation and material checks.

@@ -52,11 +52,25 @@ for name,names in regions.items():
     if len(faces[name])==0:raise ValueError('Empty region: '+name)
 
 
+frozen = {}
+if (out/'labels.npz').is_file():
+    with np.load(out/'labels.npz', allow_pickle=False) as labels:
+        expected = labels['position'][:,[0,2,1]] * [1,-1,1]
+        if rest.shape != expected.shape or not np.allclose(rest,expected,atol=1e-6):
+            raise ValueError('Cannot align pre-conditioning labels with Blender import')
+        fixed = labels['labels']
+    for name,names in regions.items():
+        member=np.isin(fixed,[groups.index(n) for n in names])
+        frozen[name]=tri[member[tri].all(1)]
+        if not len(frozen[name]):
+            raise ValueError('Empty original region: '+name)
+
+
 def bounds(p):
     return p.min(1),p.max(1)
 
 
-def overlaps(v,first,second):
+def overlaps(v,first,second,faces,boxes):
     # Cull only when axis-aligned bounds exclude intersection.
     a,b=faces[first],faces[second]
     lo,hi=boxes[first]
@@ -76,19 +90,47 @@ def overlaps(v,first,second):
     return len(trees[0].overlap(trees[1]))
 
 ids={k:np.unique(f) for k,f in faces.items()}
+fixed_ids={k:np.unique(f) for k,f in frozen.items()}
+def eye_test(scene):
+    # Test the actual triangulated surfaces, including the interpolated
+    # shape keys, in eye-local coordinates. Body tests deliberately keep
+    # the original 11 pairs and the independently preserved regions.
+    deps=bpy.context.evaluated_depsgraph_get()
+    def tree(obj,matrix):
+        mesh=obj.evaluated_get(deps).data
+        return BVHTree.FromPolygons([matrix @ point.co for point in mesh.vertices],
+                                   [tuple(f.vertices) for f in mesh.polygons],all_triangles=True)
+    counts={}
+    for side in ("L","R"):
+        ball=scene.objects["Eye."+side]
+        inv=ball.matrix_world.inverted()
+        globe=tree(ball,inv@ball.matrix_world)
+        for prefix in ("UpperLid.","LowerLid."):
+            lid=scene.objects[prefix+side]
+            counts[lid.name]=len(globe.overlap(tree(lid,inv@lid.matrix_world)))
+    return counts
+
+
 rows=[]
 for frame in range(121):
     scene.frame_set(frame)
     v=xyz(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data)
     if not np.isfinite(v).all():raise ValueError("Nonfinite geometry")
     boxes={name:(v[index].min(0),v[index].max(0)) for name,index in ids.items()}
-    counts={a+'_'+b:overlaps(v,a,b) for a,b in pairs}
+    counts={a+'_'+b:overlaps(v,a,b,faces,boxes) for a,b in pairs}
+    fixed_counts={}
+    if frozen:
+        fixed_boxes={name:(v[index].min(0),v[index].max(0)) for name,index in fixed_ids.items()}
+        fixed_counts={a+'_'+b:overlaps(v,a,b,frozen,fixed_boxes) for a,b in pairs}
     ratio=np.linalg.norm(v[i]-v[j],axis=1)/length
     shift=np.linalg.norm(v-rest,axis=1)/height
     rows.append(dict(frame=frame,contacts=counts,peak_motion=float(shift.max()),
         doubled_edges=int((ratio>2).sum()),max_edge_ratio=float(ratio.max()),
         max_extension=float(((ratio-1)*length).max()/height),
         floor=float((v[:,2].min()-rest[:,2].min())/height)))
+    if frozen:
+        rows[-1]['baseline_contacts']=fixed_counts
+        rows[-1]['eye_contacts']=eye_test(scene)
     if frame%10==0:print(frame,counts,rows[-1]['doubled_edges'],flush=True)
 summary=dict(samples=len(rows),pairs=len(pairs),triangles={k:len(v) for k,v in faces.items()},
     tested_triangles=sum(map(len,faces.values())),total_triangles=len(tri),
@@ -96,5 +138,9 @@ summary=dict(samples=len(rows),pairs=len(pairs),triangles={k:len(v) for k,v in f
     max_extension=max(row['max_extension'] for row in rows),
     peak_doubled_edges=max(row['doubled_edges'] for row in rows),
     rest=rows[0]['peak_motion'],loop=rows[-1]['peak_motion'])
+if frozen:
+    summary['baseline_collision_frames']=sum(any(row['baseline_contacts'].values()) for row in rows[:-1])
+    summary['eye_collision_frames']=sum(any(row['eye_contacts'].values()) for row in rows)
+    summary['baseline_triangles']={k:len(v) for k,v in frozen.items()}
 (out/'audit.json').write_text(json.dumps(dict(summary=summary,frames=rows),indent=2))
 if max(summary['rest'],summary['loop'])>1e-5:raise ValueError('Rest mismatch')

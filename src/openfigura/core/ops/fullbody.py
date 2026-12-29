@@ -1,18 +1,25 @@
 """Full-body motion candidates on a fresh task-local copy."""
 
 import json
-from pathlib import Path
 import shutil
 import struct
 import subprocess
 import time
 import uuid
+from pathlib import Path
+
 from openfigura.core.task import Task, sha256_file
 
 
 def fullbody(
-    task: Task, artifact: str = "model.glb", profile: str = "humanoid"
+    task: Task,
+    artifact: str = "model.glb",
+    profile: str = "humanoid",
+    *,
+    finish: bool = False,
 ) -> dict:
+    if type(finish) is not bool or (finish and profile != "humanoid"):
+        raise ValueError("Character finishing requires the humanoid profile")
     if profile not in ("humanoid", "armor"):
         raise ValueError("Unsupported fullbody profile")
     if (
@@ -34,14 +41,14 @@ def fullbody(
     out.mkdir(parents=True)
     worker = Path(__file__).resolve().parents[2] / "backends" / "fullbody_audit.py"
     start = time.monotonic()
-    result = dict(
-        profile=profile,
-        status="fail",
-        visual_approval="pending",
-        directory=str(out.relative_to(task.root)),
-        source_sha256=sha256_file(src),
-        audit_worker=sha256_file(worker),
-    )
+    result = {
+        "profile": profile,
+        "status": "fail",
+        "visual_approval": "pending",
+        "directory": str(out.relative_to(task.root)),
+        "source_sha256": sha256_file(src),
+        "audit_worker": sha256_file(worker),
+    }
     try:
         from openfigura.backends import fullbody as solver
 
@@ -49,7 +56,24 @@ def fullbody(
         if not blender:
             raise FileNotFoundError("Blender not on PATH")
         result["solver_sha256"] = sha256_file(Path(solver.__file__))
-        result["binding"] = solver.run(src, out / "motion.glb", profile)
+        baseline = out / ("base.glb" if finish else "motion.glb")
+        result["binding"] = solver.run(src, baseline, profile)
+        if finish:
+            from openfigura.backends import (
+                character_eyes,
+                character_finish,
+                skin_limits,
+            )
+
+            result["baseline_sha256"] = sha256_file(baseline)
+            result["finish_workers"] = {
+                Path(mod.__file__).name: sha256_file(Path(mod.__file__))
+                for mod in (character_finish, skin_limits, character_eyes)
+            }
+            result["finish"] = character_finish.finish(
+                baseline, out / "motion.glb", result["binding"]["profile"]
+            )
+            result["labels_sha256"] = sha256_file(out / "labels.npz")
         (out / "profile.json").write_text(json.dumps(result["binding"], indent=2))
         result["motion_sha256"] = sha256_file(out / "motion.glb")
         with (out / "audit.log").open("wb") as log:
@@ -76,7 +100,8 @@ def fullbody(
         check = json.loads((out / "audit.json").read_text())["summary"]
         result["audit_sha256"] = sha256_file(out / "audit.json")
         result["audit"] = check
-        result["reasons"] = rejection_reasons(check, result["binding"]["topology"])
+        topology = result.get("finish", result["binding"])["topology"]
+        result["reasons"] = rejection_reasons(check, topology, finish=finish)
         result["status"] = "rejected" if result["reasons"] else "needs_review"
     except (
         ImportError,
@@ -94,7 +119,9 @@ def fullbody(
     return result
 
 
-def rejection_reasons(audit: dict, topology: dict) -> list[str]:
+def rejection_reasons(
+    audit: dict, topology: dict, *, finish: bool = False
+) -> list[str]:
     if audit["samples"] != 121 or audit["pairs"] != 11:
         raise ValueError("Incomplete fullbody audit")
     reasons = []
@@ -104,4 +131,19 @@ def rejection_reasons(audit: dict, topology: dict) -> list[str]:
         reasons.append("intersections")
     if audit["peak_doubled_edges"]:
         reasons.append("stretch")
+    if finish:
+        for key in ("overused_edges", "collapsed_edges"):
+            if topology[key]:
+                reasons.append(key)
+        for key, reason in (
+            ("eye_collision_frames", "eye_intersections"),
+            ("baseline_collision_frames", "baseline_intersections"),
+        ):
+            if (
+                type(audit.get(key)) is not int
+                or not 0 <= audit[key] <= audit["samples"]
+            ):
+                raise ValueError("Incomplete character audit")
+            if audit[key]:
+                reasons.append(reason)
     return reasons

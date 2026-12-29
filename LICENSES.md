@@ -114,3 +114,11 @@ gltfpack (MIT). [Khronos glTF Validator](https://github.com/KhronosGroup/glTF-Va
 is a development check (Apache-2.0). No CodeFormer code or models included.
 These checks do not clear the base generator, original art, scan rights or
 an organization's chosen distribution model.
+
+### Optional character finishing
+
+Uses the external Manifold Python API (Apache-2.0), OpenCV (Apache-2.0),
+SciPy and Numba (BSD family). Tested with manifold3d 4.0.0 and Numba 0.68.1.
+The interpreter, LLVM runtime and wheels carry their own notices. No new
+third-party source, donor characters, pretrained weights or artwork included.
+The existing image-to-3dlab rasterizer retains its upstream notice.

@@ -112,6 +112,11 @@ openfigura render tasks/hero-01 --facing 180
 openfigura fullbody tasks/hero-01 --profile humanoid
 ```
 
+For human scans with visible eyes the optional [character finishing pass](docs/fullbody-preview.md#optional-character-finishing)
+adds articulated eyes, lid morphs, skin adjustment and dual-label collision
+checks. Install `.[character]` and pass `--finish` or set `finish=true` on
+`figura_fullbody`. Review the new eye design and rest pose before use.
+
 Use `--profile armor` for a standing armored biped. The experimental
 preview creates a **separate** motion GLB with 19 joints. Its
 `directory` field points to the task-relative audit, profile and Blender log.
