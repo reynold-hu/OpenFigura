@@ -1,5 +1,17 @@
 # OpenFigura 3D 完整验收状态
 
+design-lock-01 为当前原画路线。未使用模板或手工补件，外观可复核，动作拒绝。
+查看 .local/runs/design-lock-01/verdict.json 和 comparison.mp4。保留原资产。
+
+最新手动实验 character-rebuild-01 见 docs/character-production-reset.md 和
+PROGRESS。两条路线均未验收。旧肩部试验已撤回，新模板试验仅限本地对照。
+
+2026-12-14 手动复测：自动闭环候选未替换旧资产。见 PROGRESS topology trial。
+优先检查补面内部连线、UV 和关节变形，不能只用开放边计数做判断。
+
+2026-12-13 手动验证：skin-repair 小满大动作候选 rejected，见 PROGRESS 与
+.local/runs/2026-12-13-stress/stress-final.mp4。袖底补面和碰撞仍未通过。
+
 日期：2026-10-09（Asia/Shanghai）。**进行中，未达最终验收**。
 用户已关闭`openfigura-loop`自动化，工具确认PAUSED；不再因旧heartbeat自动
 继续开发。本聊天按用户手动指令推进，关闭自动化不代表最终模型验收完成。
@@ -163,3 +175,53 @@ golden/参考图/权重，验收前不替换基线；硬件和许可受限项如
 - mac-parts-02 外露面与权重补全实验已跑，抬臂拉丝改善，衣摆、裤脚与接触仍拒绝。见 fixed.mp4。
 
 - mac-parts-03 局部补面保留材质和蒙皮，大量切边未闭合，科幻源网格拒绝。见 guard/comparison.mp4。
+
+- cloth-01 小满 64 帧三路对照已跑。高模和碰撞代理仍相交，见 relative/comparison.mp4。
+
+- cloth-02 五片低模代理与高模对照完成。裤腿有回摆，上身接触仍拒绝。见 detail.mp4。
+
+- body-first-01 基础角色 53 骨，Blender 与 Godot 实际渲染 96 帧。外观和动作质量待改进。
+
+- body-first-02 原画投影已在 Godot 播放，发饰、侧面和腕颈边缘仍需改进。
+
+- body-first-03 比例测量、绑定适配和独立花饰。Godot 96 帧，跨骨架只验证机械执行。
+
+- body-first-04 两例共用 MPFB A 生成路径，Godot 96 帧。黑骑士拒绝，发型和嘴线仍不符合原图。
+
+- body-first-05 参数化身体、头部形变、发型二选一，Godot 双例 96 帧。见 auto/geometry.png。
+
+- body-first-06 独立服装试穿已跑，静止已有交叉，深蹲拒绝。见 comparison.mp4。
+
+- body-first-07 双例 96 帧 Godot 合并动画实测。银围巾深蹲膝部改善，双例全帧仍有相交，拒绝交付。见 .local/runs/body-first-07/comparison.mp4。
+
+- body-first-08 新动作转身、鞠躬、单腿抬膝，两例 Godot 各 96 帧。大衣与裤腿、围巾末端相交计数归零。身体相交仍存在，拒绝交付。见 .local/runs/body-first-08/comparison.mp4。
+
+- body-first-09 参考 Blender Skills 2.1.0 预模拟和软固定。小满上衣裤腿相交 932→0，静止残差 4.6023 mm，两例身体仍相交。拒绝交付。
+
+- body-first-10 CLI 小满、MCP 银围巾，侧弯、双臂前伸、后屈腿。静止前五帧顶点位移均为 0，身体相交仍为 96/96 帧，拒绝交付。见 .local/runs/body-first-10/comparison.mp4。
+
+- head-restore-01 回到早期 Pixal 完整网格，双例头颈预览 96 帧。侧脸缺陷仍在，不替换全身链。
+
+- head-restore-02 侧脸异常暗色自动修正，双例各 96 帧同角度验证。耳下接缝仍在，未验收。
+
+- head-restore-03 同灯光检查唇线、眼窝和下巴权重，见 head.mp4 与 clay.png，仍为实验。
+
+- chibi-replay-01 原 Q 版正面重新推理与旧版几何贴图一致，7 骨上身问候，视觉待审，见 .local/runs/chibi-replay-01/delivery。
+
+- fullbody-01 两个站姿高模经 CLI/MCP 跑通 19 骨、三段动作、11 组碰撞检查及 Godot 导入。两例均因拉伸拒绝，银围巾另有 62 帧相交。
+
+## fullbody-02 · 手动验证
+
+仓库 .local/runs/fullbody-02 的 selection.json 和 report.json 是本轮索引。
+轻型机甲 scout9 待审。重型 titan5 已解除手与裙甲的错误绑定，头盔运动受高领
+限制。检测 11 组相交为零，但深蹲拉伸拒收。小满 y5 肩袖拉伸减少，脚底仍连通。
+银围巾 p4 切口有补面，首尾相交严重。两位人物均拒收。保留原模型与失败样本。
+接续优先量化硬质板件形变、分离臀甲与大腿、拆分人形鞋底薄片，再做动态验证。
+不重启自动循环。见 docs/fullbody-preview.md 和 docs/PROGRESS.md。
+
+## agent-release-01 · 外部 Agent 工具发布
+
+入口收敛为 CLI、stdio MCP 和仓库 Skill。已下线独立 Studio/HTTP 界面及旧控件。
+任务目录保留，创建时拒绝重名。README、中文说明、接入示例与四例验证见 PROGRESS。
+本机测试 750 项通过，Python 3.12 干净环境 749 项通过、可选 MediaPipe 一项跳过。
+人物和机甲的美术与动作验收状态沿用 fullbody-02，不因发布工具而改变。

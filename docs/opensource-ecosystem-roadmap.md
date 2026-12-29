@@ -82,4 +82,4 @@ Every external open-source project added to OpenFigura must satisfy:
 2. **Declared conventions in `capabilities().notes`**: coordinate up-axis, front facing (`+Y` vs `-Z`), unit scale, and upstream license.
 3. **Isolated subprocess / read-only input snapshots**: never mutate source artifacts; emit machine-readable JSON reports and SHA-256 hashes.
 4. **License gates**: non-commercial (`CC BY-NC`, `PolyForm NC`) weights must require an explicit per-call opt-in recorded in `provenance.json`, or be rejected outright if incompatible.
-5. **Thin integration glue**: add the verb/adapter in `core/ops/` and `backends/` first; CLI, MCP, and Local Web Studio automatically mirror the exact same engine contract.
+5. **Thin integration glue**: add the verb/adapter in `core/ops/` and `backends/` first; expose the same engine contract through the CLI and MCP and test both.

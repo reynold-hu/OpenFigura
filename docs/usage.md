@@ -2,7 +2,7 @@
 
 > **Written for AI agents** (Codex, opencode, Claude Code, pi) and the
 > humans pointing at them. Follow the commands literally; where a rule says
-> "never", it is protecting a 27-minute GPU run or the integrity of the
+> "never", it is protecting a long GPU run or the integrity of the
 > provenance ledger. Humans: hand this file to your agent or register the
 > MCP server and let it discover the tools.
 
@@ -19,14 +19,14 @@ judgment; OpenFigura never improvises geometry.
 ```sh
 git clone https://github.com/reynold-hu/OpenFigura && cd OpenFigura
 python3 -m venv .venv && source .venv/bin/activate   # Python ≥ 3.10
-pip install -e ".[dev]"        # core + CLI + tests
-pip install -e ".[mcp]"        # + MCP server
+python -m pip install -e ".[mcp,fullbody]"
+# Contributors can install ".[dev]" instead to include pytest.
 ```
 
-Verify with zero external dependencies:
+Verify the installation:
 
 ```sh
-python -m pytest tests -q      # must pass on a bare machine
+openfigura --help
 openfigura backends            # honest probe; "unavailable" is a valid answer
 ```
 
@@ -47,7 +47,7 @@ it, which damages specular highlights).
 `openfigura backends` reports what was found and why anything wasn't.
 Do not proceed past `available: false` by editing code — fix discovery.
 
-## 3. The one workflow that matters
+## 3. Single-view generation
 
 ```sh
 # 1. Check the input BEFORE spending a long run
@@ -69,26 +69,25 @@ openfigura preflight ref.png
 openfigura new ref.png -o tasks/ --name hero-idle
 #    -> prints task root, e.g. tasks/hero-idle
 
-# 3. Generate (LONG: minutes to ~30 min depending on hardware; use a
-#    generous timeout, never kill-and-fake)
+# 3. Preview the plan and check blockers
+openfigura generate tasks/hero-idle --backend pixal3d --dry-run
+#    Read-only: preflight verdict, conditional matte step, generate step,
+#    effective params, credits=0, and honest "wall time uncalibrated".
+#    No generation or task writes. Availability probes can run. `force` and
+#    unavailable backends are shown as would-refuse/would-proceed, not run.
+
+# 3a. Generate only after a clean plan. Allow a long timeout.
 openfigura generate tasks/hero-idle --backend pixal3d --seed 42
 #    If the input has no real alpha matte, the backend's preprocess step
 #    runs first (BiRefNet cutout -> artifacts/matte_cutout.png), recorded
 #    as its own `preprocess` ledger entry; the cutout is what generates.
 #    Pass `matte: off` via params only if the input is already matted.
 
-# 3a. Preview first when the run is expensive or the input is uncertain
-openfigura generate tasks/hero-idle --backend pixal3d --dry-run
-#    Read-only: preflight verdict, conditional matte step, generate step,
-#    effective params, credits=0, and honest "wall time uncalibrated".
-#    No ledger entry, no artifacts, no backend process. `force` and
-#    unavailable backends are shown as would-refuse/would-proceed, not run.
-
 # 4. Structural truth
 openfigura inspect tasks/hero-idle        # ok:false => do not export
 
 # 5. Neutral renders — the ONLY thing quality is judged on
-openfigura render tasks/hero-idle --samples 32
+openfigura render tasks/hero-idle --samples 32 --facing 180
 #    Pixal3D output faces +Y: use `--facing 180` for correct front view.
 #    New backend? Probe its facing convention once, record it, reuse it.
 
@@ -101,11 +100,15 @@ openfigura export tasks/hero-idle --dest dist/
 #    `unity`/`unreal` are documented conventions — verify in the target engine).
 ```
 
-Every step appends to `tasks/hero-idle/provenance.json`: command, exit
-code, wall time, sha256s, preflight verdict. To reproduce or audit an
+Task operations record evidence in `tasks/hero-idle/provenance.json`. Read-only plans leave it unchanged. To reproduce or audit an
 asset, read that file — not chat history.
 
-## 4. MCP registration (preferred for agents)
+## 4. MCP registration
+
+Read the [client setup and call examples](agent-integration.md).
+The old local HTTP interface has been retired. Pass the existing task
+root directly to the CLI or MCP. A new task name must be unique.
+
 
 opencode (`opencode.json`):
 
@@ -131,8 +134,7 @@ accordingly. A bundled agent skill lives at `skills/openfigura/SKILL.md`.
 
 ## 5. Rules of engagement
 
-1. **Preflight before every generate.** Never pass `force` without
-   telling the human which error you're overriding and why.
+1. **Preflight before every generate.** Stop at input errors and request corrected art.
 2. **`visual_approval` is a human field.** You may report render paths
    and structural stats; you may not declare an asset "good". Show frames,
    let the human decide.

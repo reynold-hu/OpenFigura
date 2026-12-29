@@ -1,194 +1,194 @@
 <p align="center">
-  <img src="assets/logo-wordmark.png" alt="OpenFigura" width="520"/>
+  <img src="assets/logo-wordmark.png" alt="OpenFigura" width="440">
 </p>
 
+<h1 align="center">Local 3D tools for your agent</h1>
 <p align="center">
-  <strong>Local, private, auditable Image-to-3D &amp; 3D asset workbench</strong><br/>
-  For <strong>AI Agents (MCP)</strong>, <strong>Traditional Visual Modeling (Local Web Studio)</strong>, and <strong>Scripts / CI (CLI)</strong> — zero cloud uploads, zero credits.
+  <a href="docs/README.zh-CN.md">中文说明</a> ·
+  <a href="#try-it-without-a-gpu">Quick start</a> ·
+  <a href="docs/agent-integration.md">Connect your agent</a> ·
+  <a href="skills/openfigura/SKILL.md">Skill</a> ·
+  <a href="docs/fullbody-preview.md">Motion tests</a>
 </p>
 
----
+Give your existing agent a reference image. Ask it to generate a textured mesh,
+render it in Blender, try a walk cycle and bring back the frames where it breaks.
+OpenFigura provides **44 tools over local MCP and CLI**, a portable Skill and
+a task folder that another agent can pick up.
 
-**OpenFigura** turns a single reference image into an inspected, multi-view rendered, provenance-documented 3D asset **entirely on your own machine** — built for **game development**, **3D printing**, and **reproducible agent pipelines**.
+The host handles conversation and model choice. OpenFigura runs the operations
+on your machine. No bundled IDE, chat model, provider key or OpenCode install
+is required. The CLI also works directly from scripts and CI.
 
-- **Direct human UI — no agent required:** launch `openfigura-ui` for a 100% offline, zero-CDN local Web Studio with drag-and-drop Image-to-3D generation, an interactive WebGL2 GLB viewport, 4-view gallery, candidate comparison, Game/3D-Print tools, and human visual review.
-- **Agent-native tool surface:** register `openfigura-mcp` in Codex, opencode, or Claude Code to expose 39 self-describing `figura_*` MCP tools (1:1 mirrored with the `openfigura` CLI).
-- **CPU-first core, pluggable open-source backends:** preflight, GLB inspection, printability checks, scorecard, Blender mesh/bake/render, Instant Meshes quad retopo, gltfpack runtime optimization, and Manifold watertight/split-to-print all run on CPU. GPU generators (`pixal3d`, `triposg`, `hi3dgen`) and neural rigging/motion (`mia`, `unimate`) are optional env-discovered accelerators reported honestly as `unavailable` when absent.
+### What happens when the hand lifts the armor?
 
-> **New to OpenFigura?**
-> - Full CLI &amp; MCP manual: [`docs/usage.md`](docs/usage.md)
-> - Reference-image prompt guide: [`docs/input-guide.md`](docs/input-guide.md)
-> - Open-source ecosystem &amp; backend roadmap: [`docs/opensource-ecosystem-roadmap.md`](docs/opensource-ecosystem-roadmap.md)
+![Blender animation comparing the old binding on the left with the revised one on the right](assets/motion/armor.gif)
 
----
+**Left** · The hand pulls the hip plate up with it. **Right** · The revised
+solver follows the mesh from elbow to hand, then gives the arm room to swing.
+At [frame 102](assets/motion/hand-clearance.png), both versions report zero
+tested collisions. The old mesh still has 21,802 edges stretched past double
+length. The new one has zero in that frame. **The full clip still fails**
+because the hip plates deform during the squat.
 
-## Real Local Output Showcase (Input → Neutral 3D Renders)
+## Try it without a GPU
 
-Every render below was produced locally on a single RTX 4060 via OpenFigura's `pixal3d` backend (`res 1024`, `atlas 2048`) and evaluated under **neutral orthographic Blender studio lighting** — never beautified generator previews.
-
-### 1. Armored Character (`dark-knight`) — Single Image → 970k-Tri Textured 3D
-
-![Dark Knight reference input to neutral 3D multi-view renders](assets/showcase-dark-knight.jpg)
-
-*Source: `golden/cases/dark-knight/input.png` · Backend: `pixal3d` (`seed 42`, `res 1024`, `atlas 2048`) · **970,044 triangles** · 158.4 s · `inspect ok` · sha `94548b19…` · `visual_approval: pending`.*
-
-### 2. Sculpted Bust (`head-sculpt-seed44`) — Human-Approved &amp; Published Delivery
-
-![Head sculpt reference input to approved seed-44 neutral 3D renders](assets/showcase-head-sculpt.jpg)
-
-*Source: `golden/cases/head-sculpt/input.png` · Backend: `pixal3d` (`seed 44`, `res 1024`, `atlas 2048`) · **990,366 triangles** · 302.0 s · `inspect ok` · sha `bda09c0b…` · **`visual_approval: approved`** (reviewer: Reynold Hu, published `export-manifest.json`).*
-
-### 3. Stylized Character &amp; Hard-Surface Prop (`xiaoman-front` &amp; `tarot-box`)
-
-![Stylized character and tarot box reference inputs to neutral 3D front renders](assets/showcase-stylized-and-prop.jpg)
-
-*Left (`xiaoman-front`): `pixal3d` (`seed 42`), **955,004 triangles**, 154.9 s, sha `f322b90d…` (also rigged with MIA 52-joint Mixamo skeleton &amp; driven in UniMate motion gates). Right (`tarot-box`): `pixal3d` (`seed 42`), **960,878 triangles**, 386.3 s, sha `62ac6f57…`. Both `inspect ok`, `visual_approval: pending`.*
-
-### 4. Local Web Studio (`openfigura-ui`) — Traditional Modeling UI, 100% Offline
-
-![OpenFigura Local Web Studio with live 990k-tri GLB in offline WebGL2 viewport](assets/showcase-studio-ui.jpg)
-
-*Live screenshot of `openfigura-ui` (`127.0.0.1`, zero external CDN) rendering the 44.9 MB / 990,366-triangle `head-sculpt-seed44` GLB directly in the built-in offline WebGL2 viewport, showing the human approval badge, task workspace browser, and non-agent Generate / Game-Mesh / 3D-Print / Review-Export panels.*
-
----
-
-## Architecture: One Engine, Three Thin Frontends
-
-```
-                     reference image + parameters
-                                  │
-       ┌──────────────────────────┼──────────────────────────┐
-       ▼                          ▼                          ▼
- Local Web Studio            MCP Server                     CLI
-  (openfigura-ui)         (openfigura-mcp)              (openfigura)
-  offline WebGL2 UI      Codex / opencode /           scripts, batches,
-  for human creators        Claude Code                    & CI
-       └──────────────────────────┼──────────────────────────┘
-                                  │  identical verbs (39 CLI ↔ 39 MCP)
-                                  ▼
-                ┌───────────────────────────────────┐
-                │   openfigura-core (core/ops/*)    │
-                │  task workspace · provenance.json │
-                │  SQLite v2 cache · stdlib GLB I/O │
-                └─────────────────┬─────────────────┘
-                                  │  env-discovered backends (21 registered)
-       ┌──────────────────────────┼──────────────────────────┐
-       ▼                          ▼                          ▼
-  Image-to-3D                Game Pipeline              3D Printing
-  pixal3d (Metal/CUDA)   Blender mesh/bake/render     print-check (stdlib)
-  triposg (MIT, CUDA)    Instant Meshes (BSD-3)       Manifold watertight &
-  hi3dgen (MIT, CUDA)    gltfpack (MIT, guarded)      planar split (Apache-2)
-                         FBX presets · MIA · UniMate  STL / OBJ / 3MF path
-```
-
-Every verb appends its exact command, exit code, wall time, and input/output SHA-256 hashes to `provenance.json`. A task created in the Local Web Studio can be inspected or exported by an agent, and an agent-generated candidate sweep can be rotated, compared, and approved by a human in the Web Studio.
-
----
-
-## Capabilities by Vertical
-
-| Vertical | Verbs (CLI / MCP) | Backends &amp; Guarantees |
-|---|---|---|
-| **Image-to-3D** | `new`, `preflight`, `generate` (`--dry-run`), `compare` | `pixal3d`, `triposg` (MIT), `hi3dgen` (MIT normal-bridging); input symmetry/resolution/alpha/face preflight; multi-seed side-by-side compare + atlas stats |
-| **Game Assets** | `mesh`, `bake`, `pivot`, `pack`, `export` (`--fbx-preset`), `rig`, `autorig`, `transfer-rig`, `skin-check`, `skin-probe`, `retarget`, `animate` | Blender CPU decimate/UV/bake/render, **Instant Meshes** (BSD-3) quad retopo, **gltfpack** (MIT) packing with topology-regression guard, use-case polycount budgets (`game` 20k, `animation` 50k, `vr_ar` 20k), Godot/Blender/Unity/Unreal FBX presets, MIA autorig &amp; NC-gated UniMate motion |
-| **3D Printing** | `print-check`, `print-prep`, `score --profile print`, `export --format stl` | Pure-stdlib welded-topology checker (open/non-manifold edges, shells, overhang, bed contact, `unit_scale_mm`, build-volume fit, optional PyMeshLab wall-thickness proxy) + **Manifold** (`manifold3d`, Apache-2.0) watertight cleanup &amp; planar split-to-print |
-| **QA &amp; Delivery** | `render`, `inspect`, `score`, `evaluate`, `review`, `publish`, `workflow-*`, `execute` | Neutral Blender Cycles 4-view renders, Khronos `glTF-Validator` + `trimesh` optional validators, mandatory human `review` before immutable `publish`, domain-isolated SQLite v2 stage cache |
-
----
-
-## Quick Start
-
-### 1. Install
+Use Python 3.10 or later. Start in the parent directory of your checkout.
 
 ```sh
+git clone https://github.com/reynold-hu/OpenFigura.git
+cd OpenFigura
 python3 -m venv .venv
-source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -e ".[dev]"          # core + CLI + MCP + pytest
-openfigura backends              # honest probe of every registered backend
+source .venv/bin/activate
+python -m pip install -e ".[mcp,fullbody]"
+python examples/agent_preview.py golden/cases/xiaoman-front/input.png
 ```
 
-### 2. Option A — Traditional Visual Workbench (No Agent Required)
+On Windows PowerShell, use `py -3.12 -m venv .venv` and
+`.\.venv\Scripts\Activate.ps1` for the two environment steps.
+
+The [sample client](examples/agent_preview.py) starts the MCP server, lists
+tools, checks the image, copies it into a new task and requests a dry run.
+Look for `plan.executed: false`. Read the matte warning and `plan.blockers`.
+A missing generator is expected on a fresh machine. This example writes
+a task and its input ledger, and runs no inference.
+
+For a dependency-free CLI path, install with `python -m pip install -e .`
+and try `openfigura preflight golden/cases/xiaoman-front/input.png`.
+
+## Connect your agent
+
+Use the absolute path to the installed `openfigura-mcp` executable. For
+example, from the checkout on macOS or Linux, choose your client:
 
 ```sh
-openfigura-ui --tasks-dir tasks --port 7860 --open
-# or: python -m openfigura.web --tasks-dir tasks --port 7860 --open
+codex mcp add openfigura -- "$PWD/.venv/bin/openfigura-mcp"
 ```
 
-Drop a reference image into the left panel, preview `Dry-Run`, click **Generate**, inspect the 3D GLB in the offline WebGL2 viewport, run `Print Check` or `Game` optimization, record your explicit human `Approve`, and export to GLB / FBX / STL / OBJ / USD.
+```sh
+claude mcp add openfigura -- "$PWD/.venv/bin/openfigura-mcp"
+```
 
-### 3. Option B — CLI Pipeline (Scripts &amp; CI)
+For OpenCode, Windows, any other stdio MCP host or a shell-only agent,
+see [client configurations and example calls](docs/agent-integration.md).
+Load [the Skill](skills/openfigura/SKILL.md) into the client to teach it the
+workflow. The Skill is optional and runs no server by itself.
+
+**First request to paste into your agent**
+
+> Use OpenFigura to preflight this image. Show any warnings, check which local
+> backends are installed, and create a fresh task. Dry-run Pixal3D with seed 42.
+> Return the task root, blockers and planned outputs. Stop before inference.
+
+**For a task that already contains a standing Pixal character**
+
+> Keep the original GLB. Run the fullbody preview with the humanoid profile.
+> Report the worst stretch frame, any intersecting regions and the diagnostic
+> folder. Show the rest pose and motion frames if rendered. Leave approval pending.
+
+The former Local Web Studio and its HTTP API have been retired. Existing
+task folders remain usable. [Migrating from Studio](docs/agent-integration.md#existing-studio-tasks).
+
+## From an image to a motion test
+
+Install the [backend runtime and weights](docs/usage.md#2-register-backends-environment-not-code)
+separately. Blender must be on PATH for the full-body audit. In the commands
+below, replace `ref.png` with one front view and use a fresh task name.
 
 ```sh
-# 1) Create a task workspace and stage your reference image
-openfigura new reference.png -o tasks --name hero-01
-
-# 2) Dry-run plan preview (writes nothing, 0 credits) then generate locally
+openfigura backends
+openfigura preflight ref.png
+openfigura new ref.png -o tasks --name hero-01
 openfigura generate tasks/hero-01 --backend pixal3d --seed 42 --dry-run
+```
+
+Resolve input errors, inspect warnings and check `would_proceed` before
+running the expensive step. Check each result before continuing.
+
+```sh
 openfigura generate tasks/hero-01 --backend pixal3d --seed 42
-
-# 3) Inspect structure, render neutral multi-views, and check printability
-openfigura inspect     tasks/hero-01
-openfigura render      tasks/hero-01 --facing 180
-openfigura print-check tasks/hero-01 --params '{"build_volume_mm":[220,220,250],"unit_scale_mm":100}'
-openfigura evaluate    tasks/hero-01
-
-# 4) Game optimization or 3D-print split (optional external backends)
-openfigura mesh       tasks/hero-01 --operation retopo --backend instant-meshes --use-case game
-openfigura pack       tasks/hero-01 --params '{"meshopt":false,"quantize":false}'
-openfigura print-prep tasks/hero-01 --operation split --params '{"axis":"auto"}'
-
-# 5) Human visual review and engine/slicer delivery
-openfigura review  tasks/hero-01 --verdict approved --reviewer "Your Name" --note "Clean front and 3/4"
-openfigura export  tasks/hero-01 --format fbx --fbx-preset godot --dest delivery/hero-godot
-openfigura publish tasks/hero-01 --dest delivery/hero-published
+openfigura inspect tasks/hero-01
+openfigura render tasks/hero-01 --facing 180
+openfigura fullbody tasks/hero-01 --profile humanoid
 ```
 
-### 4. Option C — MCP Server for AI Agents
+Use `--profile armor` for a standing armored biped. The experimental
+preview creates a **separate** motion GLB with 19 joints. Its
+`directory` field points to the task-relative audit, profile and Blender log.
+The render command above shows the static model. Follow the
+[Blender preview recipe](docs/fullbody-preview.md) to render the animation.
+A successful tool call can still return `rejected`.
 
-Register `openfigura-mcp` in your MCP client (e.g. `opencode.json`, Codex, or Claude Code):
+## Local results
 
-```json
-{
-  "mcp": {
-    "openfigura": {
-      "type": "local",
-      "command": [".venv/bin/openfigura-mcp"],
-      "enabled": true
-    }
-  }
-}
-```
+### Two original mechanical designs
 
-All 39 `figura_*` tools mirror the CLI verbatim and carry maturity tags (`[core]`, `[experimental]`, `[nc-gated]`).
+![Original design, static Pixal mesh, walk, squat and arm raise for two robots](assets/motion/armor.png)
 
----
+Original reference designs generated with ImageGen. Pixal3D on Apple Metal,
+seed 42, resolution 1024, atlas 2048. The light and heavy models took 812 s
+and 3,026 s respectively. Both lost fine surface wear and visor brightness.
+The Blender renders show the generated surfaces.
 
-## vs. Cloud 3D Platforms
+### Two human characters
 
-Category-level architectural differences (from public documentation as of 2026-10):
+![Original mesh, bound rest pose, walk, squat and raised arm for Xiaoman and Silver Scarf](assets/motion/characters.png)
 
-| | OpenFigura | Tripo AI | Meshy AI | Hi3D |
-|---|---|---|---|---|
-| Where generation runs | **Your machine** | Cloud | Cloud | Cloud |
-| Unreleased art leaves your PC | **Never** | Yes (upload) | Yes (upload) | Yes (upload) |
-| Pricing | **Free (AGPL)** | Credits / subscription | Credits / subscription | Credits / subscription |
-| Interfaces | **Local Web Studio + MCP (39 tools) + CLI** | Web / API | Web / API / MCP | Web / Desktop / MCP |
-| Reproducibility | Seed + `provenance.json` → byte-identical on same host | Opaque server pipeline | Opaque | Opaque |
-| Audit &amp; approval | Append-only SHA-256 ledger + human-only `review`/`publish` | Platform history | Platform history | Platform history |
-| Topology / print / rigging | Explicit inspectable stages (`mesh`, `pack`, `print-prep`, `autorig`) | Automated, opaque | Automated, opaque | Automated, opaque |
+The same solver ran on four static meshes. The first two columns above
+compare the original and bound rest views. All four GLBs were re-imported
+in Godot. Each clip contains 120 frames at 24 fps.
 
-**What we do not claim:** we do not claim parity with commercial polish where we have none. Raw image-to-3D outputs are dense ~1M-triangle meshes whose faces, hands, and seed-to-seed texture variance depend on the input and backend; visual approval always belongs to a human inspecting neutral renders.
+| Character | Frames with tested intersections | Peak edges over 2× rest length | Decision |
+|---|---:|---:|---|
+| Xiaoman | 0 | 3,441 | Rejected · stretch, joined soles |
+| Silver Scarf | 15 | 3,664 | Rejected · coat contacts and stretch |
+| Light armor | 0 | 0 | Needs visual review |
+| Heavy armor | 0 | 3,469 | Rejected · squat deformation |
 
-*Tripo, Meshy, and Hi3D are trademarks of their respective owners. OpenFigura is an independent open-source project and is not affiliated with or endorsed by any of them.*
+The check samples 11 region pairs. It misses upper arms, mixed-region
+triangles, within-region contacts and motion between samples. A rigid plate
+can also bend without crossing either threshold. See [the measurement
+limits](docs/fullbody-preview.md) and [run evidence](docs/PROGRESS.md).
 
----
+<details>
+<summary>More reference-to-render examples · RTX 4060</summary>
 
-## Honest Limits &amp; Testing
+#### Armored character · 970,044 triangles
 
-- **Zero-dependency test suite:** `python -m pytest tests -q` runs **699 tests** (including the v0.3 Backend Conformance Suite and Local Web Studio end-to-end tests) on a bare machine with nothing installed except Python + dev extras.
-- **External runtimes stay external:** heavy binaries and model weights are never committed to git. Missing runtimes (`pixal3d`, `triposg`, `hi3dgen`, `instant-meshes`, `gltfpack`, `manifold`, `mia`, `unimate`) are probed honestly via env vars and reported as `unavailable` with exact setup instructions.
-- **Evidence policy:** verified runs and timings live in [`docs/PROGRESS.md`](docs/PROGRESS.md); plans live in [`ROADMAP.md`](ROADMAP.md).
+![Armored character and four Blender views](assets/showcase-dark-knight.jpg)
 
-## License
+#### Head sculpt · 990,366 triangles
 
-**AGPL-3.0-only** — code only. **3D assets you generate are yours** (output exemption, Blender-style). External backends and model weights keep their own licenses, recorded verbatim in every task's `provenance.json`. See [`LICENSES.md`](LICENSES.md) and [`TRADEMARK.md`](TRADEMARK.md).
+![Head sculpt reference and multiple rendered angles](assets/showcase-head-sculpt.jpg)
+
+#### Stylized character and prop
+
+![Character and tarot box with neutral renders](assets/showcase-stylized-and-prop.jpg)
+
+</details>
+
+## Choose an operation
+
+| Goal | CLI commands | What to check |
+|---|---|---|
+| Generate and compare | `preflight`, `generate`, `compare`, `render` | Alpha, facing, silhouette and seed |
+| Protect appearance | `refine-texture`, `design-lock`, `material-plan` | Front-view drift, texture lineage, shader values |
+| Prepare a game mesh | `mesh`, `bake`, `pivot`, `pack` | Topology, UVs and target budget |
+| Bind and animate | `autorig`, `transfer-rig`, `retarget`, `animate`, `fullbody` | Rig fit, deformation and backend terms |
+| Diagnose and repair | `skin-check`, `skin-probe`, `skin-repair`, `cloth-repair` | Reported failures and actual moving surfaces |
+| Prepare a print | `print-check`, `print-prep` | Open edges, scale and build volume |
+| Deliver | `inspect`, `evaluate`, `review`, `export`, `publish` | Hashes, review and format losses |
+
+Use `openfigura --help` or MCP `tools/list` for the installed tool set.
+Plan retries from the task's `provenance.json`. Assign distinct task roots
+to concurrent writers. Only a human can grant visual approval.
+
+## Project
+
+[Manual](docs/usage.md) · [Input quality](docs/input-quality.md) ·
+[Backend licensing](LICENSES.md) · [Roadmap](ROADMAP.md) ·
+[Contributing](CONTRIBUTING.md) · [Trademark policy](TRADEMARK.md)
+
+OpenFigura code is licensed under [AGPL-3.0-only](LICENSE). External tools,
+weights, reference art and generated outputs have separate terms. Processing
+is local. Your agent client controls what it sends to its model provider.

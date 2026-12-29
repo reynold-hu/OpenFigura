@@ -1,93 +1,76 @@
 ---
 name: openfigura
-description: Local, auditable 3D asset production with OpenFigura. Use when the user wants to turn a reference image into a textured GLB, rig or animate a character, run mesh post-processing, check printability, or produce a provenance-ledgered export without uploading art to a cloud service.
+description: Use OpenFigura to preflight a reference, generate and inspect local 3D assets, preview a character rig, diagnose skin or cloth deformation, check printability, or prepare a reviewed delivery. Supports stdio MCP and shell tools.
 ---
 
 # OpenFigura
 
-OpenFigura is an independent open-source (AGPL-3.0) local 3D asset toolchain.
-It runs on the user's machine, never uploads reference art, and records every
-step in `provenance.json`. **CPU-first**: the core verbs work without a GPU;
-GPU backends (MIA autorig, UniMate motion, future model trials) are optional
-accelerators and report `unavailable` with a reason when missing.
+Use the host's existing model and tools. Run the installed `openfigura-mcp`
+over stdio or invoke `openfigura` with arguments. No browser, provider
+credentials or OpenCode process is required. Discover the installed schema
+with MCP `tools/list` or CLI `--help`. The CLI command `new` maps to
+`figura_new_task`. Other command names map to `figura_` plus the name with
+hyphens replaced by underscores. Check the actual parameter names.
 
-## Setup
+## Start at the right stage
 
-- Repo install: `python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"`.
-- MCP (preferred): register `openfigura-mcp` as a local stdio server.
-- Verify first: `openfigura backends` and `openfigura syscheck`. Read the
-  output; never assume a backend exists.
+- For a new image, run `figura_preflight(image_path=...)` with its absolute
+  path. Stop on errors. Explain any warnings about crop, resolution or
+  alpha. Check eyes, hair, borders and cutout before inference. Use one
+  view per single-image request.
+- For an existing task, open its `provenance.json` and read the latest
+  relevant entries. Reuse the root and source hash. Do not create another
+  task over the same folder. An arbitrary GLB may be suitable for inspection
+  but incompatible with the standing Pixal preview.
+- For a shader request alone, use `figura_material_plan(style="clay")` or
+  `figura_material_plan(style="jelly", clear=true)`. Default scope is all.
+  Require matching masks for shoes or coat. This returns settings only.
+  Do not describe it as applied shading, physics or an animation.
+- For an environment check, use `figura_backends` or `figura_syscheck`.
+  Report unavailable components and their reasons. Do not install models,
+  enable restricted weights or start inference as part of a dry run.
 
-## One workflow
+## Generate one candidate
 
-### Director routing
+1. Call `figura_new_task` with `image_path` and an absolute `out_dir`.
+   Omit `name` for concurrent clients. Save the returned `task_root`
+   (CLI field `root`) and `input_sha256`.
+2. Call `figura_generate` with that root, backend, seed and `dry_run=true`.
+   Inspect `blockers` and `would_proceed`. A plan does not produce a model.
+3. If generation was requested and the plan is clear, repeat with
+   `dry_run=false`. The call blocks. After a disconnect, check for an
+   active process, completed output and corresponding ledger entry before
+   retrying. Assign different candidates their own task directories.
+4. Call `figura_inspect`. Stop on structural failure. Use `figura_render`
+   with the backend's facing convention (180 degrees for Pixal). Show the
+   user actual front, side, three-quarter and back views.
+5. For reference projection, retain the original camera and image evidence.
+   A design lock requires a verified `refine_texture` result. Freeze only
+   when requested. Locking blocks regeneration in that task. A calibrated
+   front comparison cannot certify hidden surfaces.
 
-For multi-stage Blender work, route the request through this compact pipeline:
+## Validate the requested use
 
-`analyze → brief → generate/model → UV/material → rig/skin → motion gate → export → QA`
+| Need | Operations and limits |
+|---|---|
+| Standing character | `figura_fullbody` on a compatible static Pixal GLB with `profile="humanoid"` or `"armor"`. Requires the fullbody extra and Blender on PATH. |
+| Rigged Blender scene | `figura_skin_repair` needs explicit arm root names. Use a task-local copy. Review the original and candidate separately. |
+| Separate garment objects | `figura_cloth_repair` needs the body mesh name and a list of distinct garment names. The candidate replaces garment morphs on the copy. Verify layer contacts and playback. |
+| Game runtime | Inspect mesh budget, UVs, skin, topology and animation after re-import. Use `figura_mesh`, `figura_bake`, `figura_pack` when supported. |
+| Print | Run `figura_print_check` with declared units and build dimensions. Report open edges and missing thickness measurements. |
 
-Map each stage to an existing OpenFigura engine verb before invoking Blender. A
-stage is complete only when its declared output, hash, ledger entry, and required
-real render exist. Skill text or a successful Blender command is not visual or
-collision acceptance.
+Read the returned status even if the command exited successfully. For a
+full-body result, join `directory` to the task root. Inspect `profile.json`
+and `audit.json` if present. Find worst stretch frames and report contact
+regions, counts and measurement limits. Show actual motion frames if
+available. Do not confuse a static render with animated evidence.
+The 11 sampled region pairs miss upper arms, mixed-region triangles,
+within-region intersections and motion between frames.
 
-1. `openfigura preflight ref.png` — errors stop; warnings are decisions.
-   Add `--face` for realistic portraits: it estimates the face size at 1024
-   and warns about cropping (stylized art may report `no_face`; not an error).
-2. `openfigura new ref.png -o tasks/ --name asset`
-3. `openfigura generate tasks/asset --backend pixal3d --seed 42` — long run;
-   use a generous timeout and never fake completion. Unsure? Add `--dry-run`
-   first: it prints preflight, steps and params and writes nothing.
-4. `openfigura inspect tasks/asset` — `ok:false` means do not export.
-5. Optional: `openfigura print-check tasks/asset --params '{"build_volume_mm":[256,256,256]}'`
-   Optional readiness check: `openfigura score tasks/asset` (never an
-   aesthetic verdict; human review stays pending).
-6. `openfigura render tasks/asset --samples 32` — Pixal3D output faces +Y,
-   so add `--facing 180` for the front view.
-7. `openfigura export tasks/asset --dest dist/` — engine-bound FBX:
-   `--format fbx --fbx-preset blender|godot|unity|unreal`.
-8. Final handoff: `openfigura evaluate tasks/asset` writes JSON + a markdown
-   report for the human (optional glTF-Validator/trimesh when configured).
-9. Human review, then publish only with a recorded verdict:
-   `openfigura review tasks/asset --verdict approved|rejected --reviewer "Name"`;
-   `openfigura publish tasks/asset --dest dist/published` (immutable manifest).
-   `openfigura compare tasks/asset --artifacts a.glb,b.glb` writes side-by-side
-   evidence. The runner never approves on its own.
+## Handoff
 
-Every step appends to the ledger. To audit or reproduce an asset, read
-`provenance.json`, not chat history.
-
-## Rules
-
-- `visual_approval` is a human field. Show renders; never declare "good".
-- QA must include a three-quarter/side view, material view, and an animation or
-  deformation frame when the asset is rigged. A missing frame is `unavailable`,
-  not an implicit pass.
-- Keep candidate comparison separate from publication: compare same-camera
-  renders, record the candidate hashes, and leave `visual_approval` pending until
-  a human reviews them.
-- Blender MCP is an optional execution adapter. It must return through the
-  OpenFigura engine so input hashes, failure isolation, cached identity, and
-  `.local/runs/<batch>/` evidence remain authoritative.
-- One reference view per generate; never feed a multi-view sheet to a
-  single-view backend.
-- Reuse the recorded seed for "the same" asset; a new seed is a new candidate.
-- Failures are data: keep the task folder; never edit history.
-- Mesh budgets: `mesh --use-case game|animation|print|vr_ar|product_display|general`
-  fills retopo faces / optimize ratio only when params do not set them;
-  explicit params always win.
-- `print-check` is report-only. Wall thickness is an optional CPU proxy only
-  when `OPENFIGURA_PYMESHLAB_PYTHON` points at a Python with pymeshlab;
-  otherwise the section says `unavailable`.
-
-## Tool map (CLI ↔ MCP mirrors)
-
-`new`/`figura_new_task` · `preflight`/`figura_preflight` ·
-`generate`/`figura_generate` · `inspect`/`figura_inspect` ·
-`render`/`figura_render` · `print-check`/`figura_print_check` ·
-`export`/`figura_export` · `score`/`figura_score` · `evaluate`/`figura_evaluate` · `mesh`/`figura_mesh` · `presets`/`figura_presets` ·
-`workflow-*`/`figura_workflow_*` · `execute`/`figura_execute` ·
-`autorig`/`figura_autorig` · `retarget`/`figura_retarget` ·
-`animate`/`figura_animate` · `skin-check`/`figura_skin_check` ·
-`skin-probe`/`figura_skin_probe` · `pivot`/`figura_pivot` ·
-`bake`/`figura_bake` · `refine-texture`/`figura_refine_texture`.
+Return paths, source and candidate hashes, parameters, tool status, missing
+checks and the next actionable step. Keep rejected and incomplete results
+isolated. A technical pass or `needs_review` leaves `visual_approval`
+pending. Record only a real human verdict for the exact reviewed artifact.
+Publish only when requested with matching approval. Preserve prior ledgers.

@@ -3,6 +3,134 @@
 Facts only, newest first. Each entry names the command or artifact that
 proves it. Intentions live in `ROADMAP.md`, not here.
 
+## Design lock 01 — static review, motion rejected
+
+Under .local/runs/design-lock-01, character/provenance.json links the staged
+golden xiaoman-front PNG through the prior Pixal3D task xiaoman-regen
+(2026-10-09-xiaoman-detail-review). Reused matching matte, geometry, cameras
+and the 52-bone donor from 2026-10-09-skin-probe-tool/tasks/real-high.
+Replay used full photo-paint, engine.transfer_rig, design-lock --freeze,
+design-lock --artifact model-refined-transferred.glb, skin-repair with
+--artifact rig.blend --root mixamorig:LeftArm --root mixamorig:RightArm.
+The source GLB without projection failed the design check. For the static
+candidate, front silhouette IoU 0.97873 and mean shared foreground base-color
+absolute error 0.0190 relative to the calibrated source. This is an in-view
+diagnostic only. No semantic or identity classifier. No approved delivery.
+
+Motion evidence uses repair-8aded0fec493449089fe945d8dec2e37 (preserved rest
+shape) and tools/xiaoman_stress.py, tools/check_repair_contacts.py,
+studio-control check, tools/design_preview.py and tools/design_verdict.py.
+Automatic post-repair check independently rerun on repair-d7fd28faab2a45b89e1d1a54894b258a.
+Both had 0.99980 frozen silhouette IoU. 96 frames with arm/trunk intersections,
+11 hand/body, zero severe stretch. Keep rejected. 46 focused tests passed.
+Review with `.venv/bin/python -m openfigura.web --port 7882 --tasks-dir .local/runs/design-lock-01/tasks --design-review .local/runs/design-lock-01`. comparison.mp4 shows original, actual
+lit static GLB and animated diagnostic candidate. No template or manual repair.
+
+## Character rebuild 01 — comparison only, both routes rejected
+
+Grid trial 6179c55a in .local/runs/2026-12-14-grid retained proximal seams
+and regressed (4506/1502/2244 severe peaks, arms 96/96). Removed that change.
+Restored worker SHA 99d908e67ef4a9af797f20aac1ab5eceabf13954be915975cd3ec47e3e7cf166
+matching control 16e8e2c9, also 96/96 on extended arm contacts.
+
+Local batch .local/runs/character-rebuild-01 uses a pre-existing user's MPFB
+template, calibrated source reference and projected Mixamo rig. No hand-edited
+candidate used. Blender 5.2.2 from repository root, fresh directories only.
+
+    blender -b --factory-startup --disable-autoexec ../tarotist-xiaoman/art/experiments/2026-10-04-platform-character-trials/mpfb/xiaoman-B.blend --python-exit-code 1 -P tools/template_trial.py -- .local/runs/2026-12-13-tool-only/source/input/texture-reference/input.png .local/runs/2026-12-13-tool-only/projected.blend .local/runs/character-rebuild-01/trial7
+    blender -b --factory-startup --disable-autoexec .local/runs/character-rebuild-01/trial7/motion.blend --python-exit-code 1 -P tools/template_check.py
+    blender -b --factory-startup --disable-autoexec .local/runs/2026-12-14-grid/repair/diagnostics/repair-16e8e2c916a243e0bccf584bc00464cc/frames/motion.blend --python-exit-code 1 -P tools/render_template_control.py -- .local/runs/character-rebuild-01/trial7/motion.blend .local/runs/character-rebuild-01/control
+    .venv/bin/python -m openfigura.web --tasks-dir .local/runs/character-rebuild-01/tasks --port 7881 --review-scene .local/runs/character-rebuild-01/trial7 --compare-frames .local/runs/character-rebuild-01/control
+
+The template trial renders four probes. Render remaining frames from the saved
+timeline into trial7 as three-digit PNGs. See trial7/assembly.json for hashes,
+trial7/motion-check.json for frame metrics and comparison.mp4 (96 frames, 16 fps).
+Compared to trial6, four smoothing iterations reduced peak severe garment faces
+68 to 36 but increased flagged frames 60 to 64. Sleeve/trunk proxy flagged 58/96,
+hand/suit 96/96 (cuff), pants legs 0/96, jacket/pants 96/96. The checks depend
+on evaluated weights. Ground correction only anchors the lowest shoe point.
+Rigid head, open neck, suit substitution and self-contact preclude approval.
+28 focused tests passed on rerun after one web timeout under render load.
+
+## 2026-12-14 — topology trial rejected for motion
+
+Ran `.venv/bin/openfigura skin-repair .local/runs/2026-12-13-tool-only/repair --root mixamorig:LeftArm --root mixamorig:RightArm` on the original projected rig. Under
+.local/runs/2026-12-14-topology, final/ is the post-fill smoothing variant
+(c3525f70945b4b8ea24570f42cec49d7), presmooth/ the pre-fill variant (bc5a322d2d5d4ffaabbf5b5eb14bd991).
+For each, Blender -b [candidate.blend] -P tools/xiaoman_stress.py -- [dir]
+then openfigura studio-control [dir] check. See strain.json and controls.json.
+Both have 0 boundary and 0 multi-face edges, 25286 faces removed on candidate,
+16664 cap faces, placeholder UVs. Severe peaks raise/walk/squat 0/0/56 and
+0/44/50 respectively. Contact proxies flagged 12 and 14 frames. compare.mp4
+and presmooth.mp4 show previous baseline left and each candidate right.
+No promotion. Sixteen focused tests passed (skin_repair, parity, assistant).
+
+## 2026-12-13 — tool-only review, rejected
+
+Batch .local/runs/2026-12-13-tool-only. Excludes custom eye/sleeve trial
+2026-12-13-workbench. On the prior calibrated xiaoman-regen GLB ran
+engine.head_roi and refine_texture at defaults (source/provenance.json).
+Blender -b [original skin probe] -P src/openfigura/backends/texture_handoff.py
+-- [source task] [projected.blend] matched the original base texture and
+verified candidate provenance. skin-repair repair --root mixamorig:LeftArm
+--root mixamorig:RightArm yielded rejected candidate 69fc967e459f436aa1e96f37c99bf7f3.
+tools/xiaoman_stress.py and tools/studio_frames.py generated scene/.
+studio-control [scene] check flagged 15 frames. Boundary edges 443 to 4512.
+Local controls replace chat. Start with `.venv/bin/python -m openfigura.web --port 7880 --tasks-dir .local/runs/2026-12-13-tool-only/scene/tasks --review-scene .local/runs/2026-12-13-tool-only/scene`.
+No shape, collision or visual approval. Original and projected face renders before.png/after.png.
+
+## 2026-12-13 — Xiaoman Studio review
+
+Batch .local/runs/2026-12-13-studio with motion.blend from stress candidate
+ffbef09bc256417ba8b96ccd2edfd982. Blender -b [motion.blend] -P tools/studio_frames.py
+-- [batch] rendered 3 x 96 fixed-camera previews. Start with
+`.venv/bin/python -m openfigura.web --port 7877 --tasks-dir .local/runs/2026-12-13-studio/tasks --review-scene .local/runs/2026-12-13-studio`.
+Opt-in chat sends text through local OpenCode to alibaba-cn/qwen3.8-flash.
+Browser tested material switching, playback and live BVH check (9 flagged frames).
+Separate clay.blend and jelly.blend copies. Review only, no rig acceptance.
+pytest tests/test_assistant.py tests/test_web_ui.py tests/test_material_intent.py -q: 12 passed.
+
+## 2026-12-13 — constrained material intent trial
+
+Batch .local/runs/2026-12-13-material. bench.py and retry.py used DashScope
+directly with synthetic text only. Three Qwen models agreed across four preset
+intents, Ling Air HTTP 400. One request per successful model/mode, different
+thinking settings. Blender -b [refined Xiaoman.blend] -P [batch]/verified.py
+rendered the shared whole-body presets to clay-verified.png and jelly-verified.png.
+No local masks, bounce simulation, engine validation or visual approval.
+python -m pytest tests/test_material_intent.py -q passed 9 tests.
+
+## 2026-12-13 — experimental skin-repair rejected
+
+Batch .local/runs/2026-12-13-stress, task review, review/diagnostics/repair-ffbef09bc256417ba8b96ccd2edfd982.
+Ran openfigura skin-repair on review with --root mixamorig:LeftArm --root mixamorig:RightArm.
+Blender -b --factory-startup --disable-autoexec INPUT -P tools/xiaoman_stress.py -- FRESH_DIR
+on wrist candidate and repair candidate. See stress-final.mp4, strain.json and candidate frames/strain.json.
+Peak severe triangles by clip 13298/1779/11291 to 0/0/0. Still 3838 open seam edges.
+Batch all_contact.py on frames/motion.blend found hand vs trunk/thigh triangle overlaps
+on eight frames and leg overlaps on frame 52 (frames/all-contact.json). Dominant weight
+regions are proxies. No global collision or visual acceptance. No game export.
+
+## 2026-12-13 — Xiaoman wrist regression
+
+Batch .local/runs/2026-12-13-xiaoman. Used partition.py on cached arrays,
+then Blender 5.2.2 -b [skin-strain-audit input] -P refine.py and
+-b refined/Xiaoman.blend -P check2.py (paths relative to batch, cwd repo root).
+Two 43-edge caps, local weight edits and approximate UV samples. Original
+30-degree probes 112/83 severe triangles became 0/0. Reopened timeline
+refined/replay.json records zero over 48 frames. See refined/compare.mp4 and
+refined/side.png. Case-specific wrist test only. No collision or artistic acceptance.
+
+## 2026-12-13 — head-sculpt partial topology trial
+
+From repo root with external MIT [QuadLoom](https://github.com/AidenZhao/QuadLoom/tree/ffaeb39a502a9037cbced269224f59f90348a63c) in sibling Local/Opensource, run
+`/Applications/Blender.app/Contents/MacOS/Blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/quadloom_head_trial.py -- .local/runs/2026-12-13-quadloom/final`
+using a fresh output path on replay. Blender 5.2.2 completed. See baseline.json
+(6000 requested, QuadriFlow cancelled, voxel fallback 138132 quads before GLB),
+partial.json (152 quads, six open chains), edges_back.png and editable.blend.
+Fixed view-specific anchors and upstream loop/bridge operators only. Three isolated
+patches, no automatic planning, complete head, rig, animation or visual acceptance.
+
 ## 2026-12-12 (later) — Full-Bleed 3D Canvas Local Studio rebuild
 
 - **Full-Bleed 100% WebGL2 3D Canvas Studio** (`src/openfigura/web/static/index.html`,
@@ -2267,3 +2395,278 @@ for source polygons, superseded by polygon-aware retest. Across 17 poses no reta
 cap crossings with non-neighbour source surfaces. Xiaoman 63 new triangles,
 20342 to 20239 open edges. Bunny 101, 948 to 841. Maximum pose errors below
 2.4e-7. High-boundary scifi rejected before capping. No full collision or art approval.
+
+### cloth-01 · Xiaoman secondary motion diagnostic, rejected
+See tools/cloth_study/README.md for command sequence. .local/runs/cloth-01
+contains raw run and relative/ settled-offset correction, solver.json,
+relative/stats.json, relative/comparison.mp4, relative/motion.blend and PC2s.
+64 frames at 24 fps, 3 variants. Mesh Cache coordinates checked after reopening.
+Sleeve and hem cages only, no trouser dynamics. All methods had high-resolution
+contacts with the body approximation on all 64 frames. Underarm gaps persist.
+
+### cloth-02 · five-section garment dynamics · rejected
+Follow tools/cloth_study/README.md trial.sh twice with separate outputs.
+Evidence .local/runs/cloth-02/report.json, comparison.mp4, detail.mp4,
+soft/comparison.mp4. Run detail.py then ffmpeg -framerate 12 -i detail-%02d.png
+-pix_fmt yuv420p detail.mp4 in batch directory for the slow close-ups.
+All 64 playback frames checked against PC2. Both trouser sections combined
+had zero high mesh vs estimated body crossings. Shirt and sleeves still
+intersected on all frames. Soft settings led to unstable sleeve 8, 33 low
+mesh contact frames versus 19. No release or visual approval.
+
+### body-first-01 · MPFB diagnostic only
+Run tools/body_first/README.md. .local/runs/body-first-01/v2/base.blend,
+game/base.glb, comparison.mp4, godot3.log, view.log and evidence.sha256.
+53 bones, 96 poses at 24 fps, Blender front/side and Godot Metal captures.
+First shape-key pass detached hair. Initial textured import crashed in Godot
+(godot.log). Deferred loading and flat materials verified, exact crash cause
+unisolated. Root height corrected. Template identity, wrist boundaries and
+foot sliding remain unresolved. No clothes or visual acceptance.
+
+### body-first-02 · frontal reference on MPFB rig
+See tools/body_first/README.md identity commands. .local/runs/body-first-02
+contains landmarks.json, evidence.sha256, face.png, angle.png, check.log,
+export.log, game/base.glb and comparison.mp4. Godot Metal 96 frames, 53 bones,
+4 seconds. Blender exporter retained top four joint influences. Side hair seam,
+partially obscured flower, wrist/neck material borders and template proportions
+remain. No independent outfit, foot lock or face rig. Visual approval pending.
+
+### body-first-03 · proportions and separate accessory
+Run tools/body_first/README.md fit study. Batch .local/runs/body-first-03
+contains sweep.json, fitted.json, transfer.log, check.log, game/base.glb and
+comparison.mp4. 3/8 upright-reference measurements at three sizes. Five-frame
+Mixamo motion smoke only. MPFB rendered in Godot Metal for 96 frames. Ankle
+span .2981 to .1580, shoulder span .2691 to .2109. Hair and face projection
+still template specific. No walking contact or clothing acceptance.
+
+### body-first-04 · shared frontal adapter
+See tools/body_first/README.md shared portrait trial. .local/runs/body-first-04
+report.json, comparison.mp4, evidence.sha256, */check.log, */portrait.png.
+Two MPFB A runs with identical options, different cutouts. Godot Metal 96 frames
+each, 95 distinct, 53 bones. Forehead and mouth projection seams persist.
+Same short bob geometry, no coat or scarf. Dark-knight rejected at eye-region
+validation. Exporter limited skin influences to four. No art approval.
+
+### body-first-05 · new rigged MPFB geometry, two configured profiles
+See tools/body_first/README.md parametric comparison. .local/runs/body-first-05
+auto/report.json, auto/geometry.png, auto/comparison.mp4, retrieval.json,
+auto/*/recipe.json and evidence.sha256. From empty Blender scene using external
+MPFB2 services. Explicit young/senior body and head presets. Two-style hair
+selection reproduced preset choices across three sizes. Six other cases
+rejected. Godot 96 frames each, 53 bones. Original clothes absent. Template
+topology shared, no hair dynamics, no art acceptance or collision certification.
+
+### body-first-06 · wardrobe fitting rejected
+Run tools/body_first/README.md wardrobe diagnostic. Evidence .local/runs/body-first-06
+report.json, */contacts.json, */check.log, comparison.mp4, evidence.sha256.
+Two MPFB profiles, 96 Godot frames each. Separate skinned shirt, coat, sleeves,
+trousers and scarf trials. Body overlaps from frame 1 on both, including all
+96 frames on main garments. Squat failures and rigid hems. No cloth or approval.
+
+### body-first-07 · garment pose correctives (rejected)
+Reproduce per tools/body_first/README.md. Under .local/runs/body-first-07
+see report.json, comparison.mp4, preview-81.png and {young,senior}/check_fit.log.
+Blender BVH body/garment polygon pairs across 96 frames changed from
+34630 to 20812 and 88299 to 25223 (includes footwear and seam contacts).
+Neither case has a clean frame. No layer-to-layer or continuous test.
+First export in split/ left independent clips and failed the playback check.
+After packing, Godot played 53 bones and passed 96 weight checks on 5 and 8
+meshes respectively. The visible knee breakthrough improved in the squat.
+Cloth remains stiff. No visual approval or generalization to unseen motion.
+
+### body-first-08 · new motion and drape (rejected)
+Run tools/body_first/README.md body-first-08. Outputs in .local/runs/body-first-08
+include report.json, comparison.mp4 (96 frames, 4 s), per-case raw/dynamic
+contacts.json, layers.json and dynamic/morph.log. Blender/Godot commands
+exited 0. Incorrect arm axes and earlier drape trials isolated locally.
+The same solver baked torsion, bow and knee lift on two rigs. New patterns
+and dynamics together reduced outer/trouser pairs 2341→932 and 1448→0,
+scarf tails/coat 13047→0. All frames retain body contacts. Dark edges
+under the bowing shirt and stiff folds persist. Visual approval pending.
+
+### body-first-09 · Blender Skills adaptation (rejected)
+Repro in tools/body_first/README.md. Blender and Godot exited 0. See
+.local/runs/body-first-09/report.json, comparison.mp4, preview-49.png
+and dynamic/settle.json in each case. Against 08 dynamic, 96 frames:
+shirt/trouser pairs 932→0. Coat/trousers and coat/tails remain zero.
+Body totals 24667→24361 and 71156→70934 with 34 and 31 worse frames.
+Both retain contacts every frame. Last five stationary steps peaked at
+4.6023 mm and 0.0007 mm respectively. Face sampling fixed layer counts
+but did not remove the shirt oscillation. v1-v3 preserved. No visual approval.
+
+### body-first-10 · cloth-repair (rejected)
+See tools/body_first/README.md, .local/runs/body-first-10/report.json,
+cli.json, mcp.json, comparison.mp4 and hem.mp4. CLI young and MCP stdio
+senior processed dynamic copies. Blender reimport and Godot playback
+exit 0, 96 frames at 24 fps per case. Motion-independent contact direction
+and small-motion hold suppression reduced initial five-frame peak from
+4.60475 mm to zero on the young fixture. Frozen input can suppress real
+sub-2mm changes. Full pipeline vs prior solver 23853→17994 and 69824→21907
+body pairs, not penetration depth. All frames retain contacts. Right
+trouser/coat overlap persists frames 76–85. Unrelated grid/sphere fixture
+156→0. First MCP client assertion used an outdated property and was
+corrected and rerun. pytest -q tests passed 735. Unscoped discovery also
+collected two external bpy/torch scripts and failed imports. No art approval.
+
+### head-restore-01 · rejected appearance experiment
+Use tools/body_first/head_compare.sh with exported T, D (fresh), Q (body-first-10),
+G (golden cases), PY and YOUNG_GLB/SENIOR_GLB (source paths in report.json).
+Reused previously generated models. A donor head cut left broken neck geometry.
+The retained whole-mesh experiment uses a normalized frontal projection, fixed
+eye search band and two bones. Godot unlit vertex color preview vs prior lit
+static frame is a design comparison only. The jaw recolor trial contaminated
+hair and is excluded. Side texture, expression, full rig and contacts unresolved.
+See .local/runs/head-restore-01/head.mp4 and compare-001.png.
+
+### head-restore-02 · same-angle color diagnostic
+See tools/body_first/README.md and .local/runs/head-restore-02/head.mp4.
+Godot unlit, 96 frames each. head_audit.py verified unchanged geometry,
+skinning, animation streams and silhouettes. Rejected overly smoothed
+test3. Final preview reduces jaw discoloration, still shows a visible
+patch beneath the ear and a crown seam. No visual approval.
+
+### head-restore-03 · lit face diagnostic
+Blender profile and Godot dual 96-frame renders completed. See tools/body_first/README.md and .local/runs/head-restore-03/report.json. Frame 25 sampled rigid head residual below 0.001 mm. Curved eye surface and lip alignment only. Two-bone test, no likeness acceptance.
+
+### chibi-replay-01 · original Q reference
+
+OpenFigura CLI re-ran Pixal3D on the previously extracted front PNG
+(b0c0486f…), seed 42, 1024, 8192 token budget, 2048 atlas, matte off.
+1644.85 s Metal. See .local/runs/chibi-replay-01/generate.json and
+fresh/provenance.json. The archive and new GLB differ in the generated
+timestamp only. All 48,758,124 binary bytes match. Reused the original
+Cycles scene script on the new mesh. Original front, side and face RGB
+frames reproduced exactly. See tools/body_first/chibi_replay.md.
+
+First pilot assigned arm weights to the trouser hem. Removed leakage before
+binding the new mesh. Final file contains a seven-joint upper-body greeting
+with anchored legs. Blender motion.json covers 97 sample times including
+loop closure, clearance.json covers distal arm vs head only. Godot stdio
+check loaded the GLB, measured a 4 s clip and zero elbow loop error.
+Visual review pending. Original sole artifact and eye texture retained.
+
+### fullbody-01 · two high-resolution meshes, rejected for delivery
+
+The CLI bound chibi-replay-01/fresh/artifacts/model.glb. MCP stdio bound
+the archived silver-scarf-face2/model-refined.glb. No pixels or UVs were
+repainted. See docs/fullbody-preview.md and .local/runs/fullbody-01 for
+the two ledgers, Blender scenes, raw sampled audit and Godot import logs.
+Original and bound triangle corner streams compared exactly. Both GLBs
+imported in Godot with 19 joints and a 5-second animation. Forearm loop
+error was zero. The silver-scarf split duplicates 1,230 vertices and
+can expose unfinished hidden areas. First trial had 19/120 and 69/120
+contact frames. Final results are 0/120 and 62/120 for the same 11 pair
+categories. Labels are recomputed from the skin for each run. Maximum
+number of edges above double length in one frame was 5,935 and 3,664.
+No candidate was promoted. pytest -q tests returned 738 passed.
+
+### fullbody-02 · diagnostics on two people and new armored bipeds
+
+Local run root .local/runs/fullbody-02. No source mesh, golden image or
+prior ledger replaced. Two transparent original designs, prompts.txt,
+scout.png and titan.png. The Metal runs use Pixal single view, 1024,
+seed 42, max-tokens 8192, atlas 2048 and matte off. The characters use
+the same static GLBs as fullbody-01. CLI fullbody defaults to humanoid.
+Use --profile armor on a standing biped with visible limb separation.
+See docs/fullbody-preview.md for scope.
+
+The y5 branch confines additional weight diffusion to the upper body on
+open stances. On the chibi reference the maximum stretched-edge count
+falls from 5,935 to 3,441 over 120 frames. Frame 66 falls to 3,350.
+Zero tested intersections. An earlier global diffusion trial introduced
+six frames of head/trunk intersection. The new mesh still has a shared
+sole sliver. The two feet are connected below 2% height. Reject.
+
+Silver scarf p4 adds 8,256 triangles over 11 paired seam loops.
+Single-use edges went from 2,151 to 0, overused edges from 2,869 to
+3,181. Sampled contact frames fell from 62 to 15 but total overlapping
+triangle pairs rose from 1,266 to 6,791, including 3,519 at frame 0.
+Regions and triangle counts change with binding. This is no evidence
+of reduced penetration. Reject. See human-ab.mp4 for matched views.
+
+Light armor scout9 compared with scout on the same 941,264-triangle
+source changed from 9 contact frames to zero and peak doubled edges
+from 60 to zero. Peak squat floor offset fell from 6.03% of height
+to below 0.001%. Needs review. The source visor lost detail and the
+single skinned shell still flexes. See before-after.png. All three
+animated GLBs imported into Godot with 19 bones, 5 s and zero elbow
+loop error. The visual comparisons are offline Blender Cycles renders.
+
+The 959,618-triangle heavy armor run took 3,026 seconds on the local
+Metal runtime. Initial result in titan/ shows the hand lifting the
+hip plates (45 sampled intersection frames and 21,802 doubled edges
+at peak). Graph analysis found separate limbs below the shoulder,
+despite their overlapping in the frontal projection. titan2/ corrected
+the ownership via elbow components but introduced severe gait contacts.
+titan3/ uses measured shoulder abduction (12.64 degrees) to clear
+the plates. Gait contacts fell from 40 frames to zero. titan4/ distributes
+hip rotation over the lateral skirt. There were still 17 frames of
+head vs trunk contact and peak doubled edges of 3,469.
+
+titan5/ ran through figura_fullbody over MCP stdio. A high collar limits
+head/neck articulation to 37.15% of the default, with unchanged squat
+and lift amplitudes relative to the earlier armor tests. Zero sampled
+intersections. Rejected for stretch (walk 1, squat 3,469, raise 0).
+The final solver independently reproduced the four selected GLBs byte
+for byte from the static high meshes (replay.py, solver-replay.log).
+No per-character control points, manual modeling or case-name lookup
+in the solver. The comparison script alone labels the named cases.
+See selection.json, report.json and the raw task diagnostics in the
+batch. Peak resting render mean absolute RGB difference across cases
+was 0.1872 or less on a 0–255 scale, measured over the full frame.
+This does not measure fidelity to the input illustration.
+
+First test pass under load hit a 10-second Studio /api/system socket
+timeout. Individual retry passed without changing the timeout once
+the renderer was idle. Full-suite reruns passed (tests2.log, then
+tests-final.log with the new graph test). No approval or promotion.
+
+The additional concurrent suite run in verified.log reproduced the same
+Studio timeout (743 passed, 1 failed). Without Blender rendering the final
+suite passed all 744 in 75.98 s (idle-suite.log). The load-sensitive
+probe remains unresolved. Final Godot import of titan5 measured 19 bones,
+5 seconds and zero elbow loop error. ffprobe and ffmpeg decode checks
+confirmed 120 frames in each of comparison.mp4, armor-ab.mp4 and
+human-ab.mp4. The paired renders show the original motion against the
+full revised binding and motion constraints. They do not isolate the
+effect of just the graph change. At frame 102 the original heavy armor
+has zero tested contacts despite 21,802 doubled edges. Both counts are
+zero at that frame in titan5.
+
+### Agent tool release · agent-release-01
+
+The CLI and stdio MCP are the supported entry points. Retired the bundled
+HTTP workbench, its endpoints, client-specific preview state, browser
+assets and associated tests. The legacy /api/system timeout above applies
+to that retired interface. Existing task folders remain readable.
+The material-plan operation returns validated shader values. It makes no
+Blender edits. The Skill and runnable client live in the source checkout.
+
+Evidence in .local/runs/agent-release-01 on the primary checkout:
+
+- python -m pytest -q tests/test_agent_handoff.py initially failed 10
+  checks. Task.create now claims a fresh folder atomically and refuses
+  duplicate names or nested paths. Missing reference files no longer
+  consume a name. A design lock now blocks dry-run readiness as well as
+  real generation. The stage executor records failures to claim a folder.
+- python -m pytest -q tests returned 750 passed on Python 3.14 (full.log).
+  A clean Python 3.12 dev install initially lacked NumPy (minimal.log).
+  The dev extra now includes fullbody. Retested an index-only checkout
+  using python -m pytest -q -rs tests, 749 passed and 1 skipped because
+  optional MediaPipe was absent (index-tests.log).
+- uv build --wheel, then install in a fresh Python 3.12 environment.
+  Base install ran preflight and material-plan. With mcp and fullbody
+  extras, python examples/agent_preview.py golden/cases/xiaoman-front/input.png
+  --out <batch>/tasks found 44 tools, staged a new reference and returned
+  executed=false (wheel.log). The exercise used stdio and no LLM or inference.
+- The README uses selected review images from fullbody-02. armor.gif
+  is a 12 fps preview encoded from armor-ab frames with FFmpeg. The 120
+  diagnostic samples and all original assets remain in the local batch.
+  No approval was granted. Old per-character prototypes, failed template
+  trials and historical references to local study scripts are research
+  records. Only selected regression helpers accompany the supported tools.
+
+To recover the local UI experiments, see archive.json and removed/ in
+agent-release-01. Copy chosen files to their original relative paths in
+a separate checkout of 1630fcd. The full pre-edit wardrobe study notes are
+in removed/tools/body_first-notes.md. Archived material stays outside Git.

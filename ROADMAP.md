@@ -9,7 +9,7 @@ this file is intent, not evidence.
 - [x] `pixal3d` backend adapter (pixal3d.cpp / trellis-cli, env-discovered)
 - [x] `blender` render backend: auto-framed neutral multi-view, facing convention
 - [x] stdlib GLB inspection; export refuses on structural problems
-- [x] CLI + MCP frontends over the same four verbs
+- [x] CLI + MCP frontends over the same engine
 - [x] licensing: AGPL-3.0 + output exemption + trademark + DCO
 - [x] MCP server smoke test in CI: `tests/test_mcp_smoke.py` spawns the stdio
       server, initializes, lists 34 tools and checks the `figura_generate`
@@ -101,17 +101,16 @@ evidence:
       license-verified, GPU-optional path. pyiqa (PolyForm Noncommercial) is
       rejected.
 
-## v0.4 — a face on the tool (Local Web Studio)
+## Agent integrations and asset quality
 
-- [x] Localhost Web Studio (`openfigura-ui` / `python -m openfigura.web`):
-      100% offline, zero-CDN workbench over the exact same `core/engine.py`.
-      Supports direct non-agent Image-to-3D generation (upload + preflight +
-      dry-run + async job runner), built-in offline WebGL2 GLB 3D viewport,
-      neutral 4-view gallery, multi-candidate compare, Game/Mesh presets,
-      3D Print checks, explicit human visual review, multi-format export, and
-      full `provenance.json` ledger viewer.
-- [ ] Web Studio phase 2: live log/progress streaming over SSE, rigging &
-      motion preview controls, and batch multi-seed generation queue.
+- [x] Retire the built-in Web Studio and its HTTP API. Keep task folders,
+      CLI, stdio MCP, human review records and the portable Skill.
+- [x] Expose design locking, full-body previews, skin and cloth diagnostics
+      and material planning to both clients. See docs/fullbody-preview.md.
+- [ ] Separate rigid plates from deformable surfaces and audit sliding,
+      compression, upper-arm contacts and motion between sampled frames.
+- [ ] Resolve joined soles, garment interiors and rest-pose intersections.
+- [ ] Expand integration fixtures for external clients and game engines.
 
 ## Explicit non-goals
 
