@@ -19,6 +19,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="openfigura",
                                      description="local 3D asset production for agents")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("material-probe", help="Read PBR channels and optionally classify two views with DMS46")
+    p.add_argument("task")
+    p.add_argument("--artifact", default="model.glb")
+    p.add_argument("--vision", action="store_true")
+    p.add_argument("--facing", type=int, default=180, choices=[0, 90, 180, 270])
+    p.set_defaults(func=lambda a: _print(engine.material_probe(Task.open(Path(a.task)), a.artifact, a.vision, a.facing)))
     p = sub.add_parser("design-lock", help="Freeze verified Pixal projection or compare a rest candidate")
     p.add_argument("task")
     p.add_argument("--artifact", default="model-refined.glb")
@@ -236,9 +242,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--views-dir", required=True)
     p.add_argument("--roi-mask", default=None)
     p.add_argument("--strength", type=float, default=1.0)
+    p.add_argument("--tone", choices=("raw", "local", "portrait"), default="raw",
+                   help="local balances masked reference colour against the visible atlas")
+    p.add_argument("--portrait-source", type=Path, help="Original higher-resolution image of the same view for portrait tone")
     p.set_defaults(func=lambda a: _print(engine.refine_texture(
         Task.open(Path(a.task)), Path(a.views_dir),
-        Path(a.roi_mask) if a.roi_mask else None, a.strength)))
+        Path(a.roi_mask) if a.roi_mask else None, a.strength, a.tone, a.portrait_source)))
 
     p = sub.add_parser("preflight", help="input-quality checks, no generation")
     p.add_argument("image")
@@ -345,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--params", default="{}",
                    help="JSON object: simplify_ratio, simplify_error, meshopt (bool), "
                         "quantize (bool), lock_border, attribute_weights, keep_names, "
-                        "keep_materials, keep_extras, allow_topology_regression (bool)")
+                        "keep_materials, keep_extras, keep_animation_sampling, allow_topology_regression (bool)")
     p.set_defaults(func=lambda a: _print(engine.pack(
         Task.open(Path(a.task)), json.loads(_json_arg(a.params)), artifact=a.artifact)))
 

@@ -12,6 +12,7 @@ import os
 from openfigura.core.ops.fullbody import fullbody
 from openfigura.core.ops.cloth import cloth_repair
 from openfigura.core.ops.repair import skin_repair
+from openfigura.core.ops.material import material_probe
 from openfigura.core.material_intent import material_plan
 from openfigura.core.ops.design import design_lock
 
@@ -131,6 +132,7 @@ __all__ = [
     "fullbody",
     "cloth_repair",
     "skin_repair",
+    "material_probe",
     "material_plan",
     "new_task",
     "design_lock",

@@ -88,6 +88,9 @@ def test_gltfpack_command_and_unavailable_probe(tmp_path, monkeypatch):
     argv = b.build_command(tmp_path / "in.glb", tmp_path / "out.glb",
                            {"simplify_ratio": 0.5, "meshopt": True})
     assert argv[0] == str(fake_bin)
+    assert "-af" not in argv
+    motion = b.build_command(tmp_path/"in.glb", tmp_path/"out.glb", {"keep_animation_sampling": True})
+    assert motion[motion.index("-af")+1] == "0" and "-ac" in motion
     assert "-noq" in argv and "-kn" in argv and "-km" in argv and "-ke" in argv
     assert "-cc" in argv and "-si" in argv and "-slb" in argv and "-sv" in argv
 
@@ -111,6 +114,22 @@ def test_engine_pack_passes_and_guards_topology_regression(tmp_path, monkeypatch
     res = engine.pack(t1, {"quantize": False})
     assert res["status"] == "pass" and (t1.artifact("model-packed.glb")).is_file()
     assert res["report"]["topology_regressions"] == []
+
+    from openfigura.core.ops import mesh
+    for key, before in (("joint_count", 19), ("animation_clips", ["Walk"]), ("has_skinning", True)):
+        animated = Task.create(tmp_path, name="motion-" + key.replace("_", "-"))
+        _write_tetra_glb(animated.artifact("model.glb"))
+        inspect = mesh.inspect_glb
+        with monkeypatch.context() as patch:
+            def report(path):
+                result = inspect(path)
+                if path.name == "model.glb":
+                    result[key] = before
+                return result
+            patch.setattr(mesh, "inspect_glb", report)
+            with pytest.raises(RuntimeError, match=key):
+                engine.pack(animated, {"allow_topology_regression": True})
+        assert not animated.artifact("model-packed.glb").exists()
 
     # Regression guard refuses when duplicate faces increase and allow_topology_regression=False
     t2 = Task.create(tmp_path, name="pack-regress")

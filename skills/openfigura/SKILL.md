@@ -49,6 +49,22 @@ hyphens replaced by underscores. Check the actual parameter names.
    when requested. Locking blocks regeneration in that task. A calibrated
    front comparison cannot certify hidden surfaces.
 
+## Check material evidence before assigning movement
+
+Use `figura_material_probe(task_root=...)` to inspect actual GLB shader
+factors and atlas medians. For optional local DMS46, add `vision=true`
+and check `vision.status`. Compare front and side masks, note conflicts
+and report unknowns. A single atlas can cover skin, clothing and hair.
+Pixel area is not confidence. Treat 2D labels as hypotheses only.
+
+- For rigid plates, verify shell connectivity, hinges and clearance.
+- For cloth, verify seams, pinned vertices, the body and the layer order.
+- For hair, identify roots and free tips before planning secondary motion.
+- For a stretching face, compare the jaw against the rigid head transform
+  on the same neutral frames. Preserve wrinkles and the original rest pose.
+- Leave physics unassigned when evidence is missing. The probe performs
+  no automatic binding, cloth or rigid-body changes.
+
 ## Validate the requested use
 
 | Need | Operations and limits |
@@ -74,3 +90,24 @@ checks and the next actionable step. Keep rejected and incomplete results
 isolated. A technical pass or `needs_review` leaves `visual_approval`
 pending. Record only a real human verdict for the exact reviewed artifact.
 Publish only when requested with matching approval. Preserve prior ledgers.
+
+## Match a face patch to its surrounding texture
+
+If a forehead or jaw seam persists on an unlit BaseColor render, compare
+the unprojected atlas, the projection mask and the same pose under neutral
+gray material. When the seam comes from masked projection, compare a fresh
+`figura_refine_texture` candidate with `tone="local"` and the original
+calibrated `roi_mask` against the default raw result. Keep the same light,
+camera and motion. Inspect eyelids, brows, lips and jewelry. Reject
+mismatched feature placement separately. The tone adjustment changes
+BaseColor only and cannot repair the mesh or reconstruct true albedo.
+
+For doubled eye outlines in a single frontal human portrait, try
+`figura_refine_texture` with `tone="portrait"`, the calibrated `views_dir`,
+its face `roi_mask`, and `portrait_source` set to the original higher-resolution
+image of the same capture. Compare with local tone in the same pose. Report
+alignment failures. Keep the source identity, no generated replacement face.
+For motion LOD trials use `figura_pack` with `keep_animation_sampling=true`
+inside `params`. Check actual triangle counts, topology, per-frame collisions,
+edge stretch, face close-ups and target-engine playback for each output.
+A pack pass alone does not clear an animation rejection.

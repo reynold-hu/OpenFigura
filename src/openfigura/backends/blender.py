@@ -54,6 +54,7 @@ if not found:
 size = maxs - mins; center = (maxs + mins) / 2
 maxdim = max(size.x, size.y, size.z, 1e-4)
 scene = bpy.context.scene
+scene.render.film_transparent = cfg.get("transparent", False)
 scene.render.engine = 'CYCLES'; scene.cycles.samples = cfg["samples"]
 scene.cycles.use_denoising = True
 world = bpy.data.worlds.get('World') or bpy.data.worlds.new('World')
@@ -107,14 +108,14 @@ class BlenderBackend:
         return Capabilities(True, hardware="cpu-or-metal", notes={"binary": b})
 
     def render_views(self, glb: Path, out_dir: Path, views: list[str] | None = None,
-                     samples: int = 32, facing_deg: int = 0, frame: int = 1) -> dict:
+                     samples: int = 32, facing_deg: int = 0, frame: int = 1, *, transparent: bool = False) -> dict:
         binary = self.binary()
         if binary is None:
             raise RuntimeError("blender unavailable; run capabilities() first")
         out_dir.mkdir(parents=True, exist_ok=True)
         chosen = {k: VIEWS[k] for k in (views or VIEWS)}
         cfg = {"glb": str(Path(glb).resolve()), "out_dir": str(Path(out_dir).resolve()),
-               "samples": samples, "facing_deg": facing_deg, "frame": frame,
+               "transparent": transparent, "samples": samples, "facing_deg": facing_deg, "frame": frame,
                "views": {k: list(v) for k, v in chosen.items()}}
         cfg_path = None
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as f:

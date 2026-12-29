@@ -133,6 +133,45 @@ def skeleton(m):
     return names, parents, np.asarray(pivots)
 
 
+def jaw_support(points, neck):
+    """Find a sustained forward step above the throat on a centered -Z facing scan.
+
+    The width minimum can cross the nose on long-haired figures. Only
+    extend head support if the central depth profile independently shows
+    a recessed throat and a protruding lower face below this minimum.
+    """
+    x, y, z = (points / neck).T
+    center = (abs(x) < 0.03) & (y > 0.895) & (y < 1.04)
+    h, depth = y[center], z[center]
+    levels = np.arange(0.90, 1.031, 0.005)
+    trace = []
+    for level in levels:
+        band = depth[abs(h - level) < 0.0026]
+        if len(band) < 6:
+            return None
+        trace.append(np.percentile(band, 6))
+    trace = np.asarray(trace)
+    # Reject shelves and nose-only steps without sustained facial depth.
+    for i in range(5, 18):
+        throat = np.median(trace[i - 4 : i])
+        chin = np.median(trace[i : i + 5])
+        rise = throat - chin
+        if (
+            rise < 0.033
+            or trace[i - 1] - trace[i] < 0.018
+            or np.percentile(trace[i : i + 8], 80) > chin + 0.018
+            or np.median(trace[-6:]) > chin + 0.022
+        ):
+            continue
+        # Keep the throat mobile behind the mandible and blend into
+        # the temples. Do not move the neck joint or edit surface data.
+        front = ramp((throat - 0.12 * rise - z) / (0.56 * rise))
+        side = ramp((0.113 - abs(x)) / 0.045)
+        lower = ramp((y - levels[i] + 0.024) / 0.019)
+        return front * side * lower
+    return None
+
+
 def skin(v, faces, m):
     # Collapse UV splits only in the transient distance graph.
     p, rev = np.unique(v.round(5), axis=0, return_inverse=True)
@@ -155,6 +194,10 @@ def skin(v, faces, m):
     upper = ramp((y - hip * 0.91) / (0.27 * hip))
     chest = ramp((y - hip - 0.025) / (0.25 * neck))
     head = ramp((y - neck * 0.915) / (0.096 * neck))
+    support = jaw_support(p, neck)
+    m["jaw_support_vertices"] = 0 if support is None else int((support > 0.99).sum())
+    if support is not None:
+        head = np.maximum(head, support)
     w = np.zeros((len(p), 19), dtype=np.float32)
     w[:, 0] = 1 - upper
     w[:, 1] = upper * (1 - chest)
@@ -849,6 +892,9 @@ def run(src, dest, profile="humanoid"):
     seams = patches = loops = 0
     if split:
         seams, joints, weights, patches, loops = split
+    # Canonical glTF padding. Nonzero indices on zero-weight slots trigger
+    # ACCESSOR_JOINTS_USED_ZERO_WEIGHT in the Khronos validator.
+    joints[weights == 0] = 0
     prim["attributes"]["JOINTS_0"] = add(joints, "VEC4", 5121)
     prim["attributes"]["WEIGHTS_0"] = add(weights, "VEC4")
     doc["nodes"][0]["skin"] = 0

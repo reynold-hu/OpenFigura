@@ -85,3 +85,32 @@ PyMeshLab 2025.7.post1 is evaluated in an external optional CPU runtime.
 Installed metadata/license declare GPL-3.0; no binary/source is bundled.
 The shared core stays dependency-free. The face-index editor is original
 OpenFigura AGPL-3.0-only code. See `docs/2026-10-09-repair-trials.md`.
+
+## Optional DMS46 material probe
+
+The isolated worker in src/openfigura/backends/material_dms.py adapts
+[inference.py and taxonomy.json](https://github.com/apple-aiml-research/ml-dms-dataset/tree/a379a63e9435e32134a465eb31ecb0aefebed985)
+from Apple, copyright 2022 Apple Inc. See
+[the original terms](src/openfigura/_vendor/dms-LICENSE.txt) and
+[acknowledgments](src/openfigura/_vendor/dms-ACKNOWLEDGMENTS.txt).
+Upchurch and Niu, A Dense Material Segmentation Dataset for Indoor and
+Outdoor Scene Parsing, ECCV 2022. Changes include a Pillow input path,
+CPU normalization without torchvision, foreground-only counts and ID maps.
+The upstream dataset is CC BY-NC 4.0. The upstream README separately
+identifies LICENSE.txt for the pretrained model. Neither the dataset
+nor the checkpoint is bundled. The tested DMS46_v1.pt SHA-256 is
+4261c0d88922c48116c4f5c4d5a04f6be25077d5b6840b2ff7f0aa068b5d9421.
+
+### Portrait projection and motion optimization probes
+
+Optional runtime APIs only. No new third-party sources, weights or binaries
+are shipped. [OpenCV](https://github.com/opencv/opencv) and
+[MediaPipe](https://github.com/google-ai-edge/mediapipe) use Apache-2.0.
+Review the [bundle guidance](https://github.com/google-ai-edge/mediapipe-samples/issues/407)
+and exact wheel notices including third-party libraries separately before
+redistributing. The local bundle hash is pinned in face_align.py.
+[meshoptimizer](https://github.com/zeux/meshoptimizer) supplies external
+gltfpack (MIT). [Khronos glTF Validator](https://github.com/KhronosGroup/glTF-Validator)
+is a development check (Apache-2.0). No CodeFormer code or models included.
+These checks do not clear the base generator, original art, scan rights or
+an organization's chosen distribution model.

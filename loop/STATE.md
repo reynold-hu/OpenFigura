@@ -225,3 +225,22 @@ golden/参考图/权重，验收前不替换基线；硬件和许可受限项如
 任务目录保留，创建时拒绝重名。README、中文说明、接入示例与四例验证见 PROGRESS。
 本机测试 750 项通过，Python 3.12 干净环境 749 项通过、可选 MediaPipe 一项跳过。
 人物和机甲的美术与动作验收状态沿用 fullbody-02，不因发布工具而改变。
+
+## face-material-01
+
+银围巾下巴权重自动修正，深蹲对照见 face.png、squat.mp4。用旧区域复测仍有
+14 帧相交，整模拒收。小满动画字节一致。材质探测已接 CLI、MCP 和 Skill。
+DMS46 的二维标签仅供复核，机甲和头发误判明显。见 docs/material-probe.md。
+
+## face-tone-01
+
+银围巾正脸旧投影遮罩边缘导致额头和侧脸断色。局部校色已接入 CLI/MCP，
+见 comparison.png、squat.mp4 和 report.json。旧模式可复现，动作和碰撞
+报告未变。眼角黑边仍在，整模仍拒收。
+
+## face-precision-01
+
+银围巾原图高分辨率回投已在 CLI/MCP 复现。见同名批次 history.png、
+squat.mp4、budget.png 和 report.json。眼部仍为贴图。全身动画的首尾交叉、
+衣物拉伸尚未通过。15.4 万面版本拓扑退化被隔离。下一步先分离袖口与躯干
+粘连，修复休止姿势，再做分区保护的减面及表情测试。保持原版分区和阈值。

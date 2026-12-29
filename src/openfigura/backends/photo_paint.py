@@ -19,7 +19,8 @@ class PhotoPaintBackend:
             notes={'license':'Apache-2.0','scope':'BaseColor only; geometry unchanged'})
 
     def refine(self, model: Path, views: Path, output: Path,
-               mask: Path | None = None, strength: float = 1.0) -> dict:
+               mask: Path | None = None, strength: float = 1.0, *, tone: str = "raw",
+               portrait_source: Path | None = None) -> dict:
         import numpy as np
         from PIL import Image
         from openfigura._vendor import photo_paint as pp
@@ -36,6 +37,11 @@ class PhotoPaintBackend:
         refs, scale = pp.load_views(views)
         if not math.isfinite(scale) or scale <= 0:
             raise ValueError('mesh_scale must be finite and positive')
+        if tone not in ("raw", "local", "portrait") or (tone != "raw" and mask is None):
+            raise ValueError("Use raw tone or local/portrait tone with an ROI mask")
+        if tone == "portrait" and (len(refs) != 1 or portrait_source is None):
+            raise ValueError("Portrait requires one calibrated view and portrait_source")
+        corrections = []
         masked = []
         for view in refs:
             if not 0 < view.fov_x < math.pi or not np.isfinite(view.fov_x):
@@ -56,9 +62,19 @@ class PhotoPaintBackend:
                 image=view.image.copy()
                 image[...,3]=np.rint(image[...,3].astype(float)*np.asarray(roi)/255).astype('uint8')
                 view=pp.View(image,matrix,view.fov_x,view.name)
+            if tone in ("local", "portrait"):
+                from openfigura.backends.projection_tone import balance_view
+                view, stats = balance_view(view, positions, uvs, faces, texture, scale)
+                corrections.append(stats)
             masked.append(view)
         painted, weight = pp.paint_texture(texture,positions,uvs,faces,masked,scale,
                                             settings=pp.Settings(match_colour=False))
+        if tone == "portrait":
+            from openfigura.backends.portrait_projection import enhance
+            frame = json.loads((views / "transforms.json").read_text())["frames"][0]
+            corrections[0]["portrait"] = enhance(
+                portrait_source, views / frame["file_path"], refs[0], masked[0],
+                positions, uvs, faces, texture, scale, painted, weight)
         painted=np.rint(texture.astype(float)*(1-strength)+painted.astype(float)*strength).astype('uint8')
         result=pp.replace_base_colour(original,pp.encode_png(painted))
         newdoc,newbin=pp._split_glb(result)
@@ -73,6 +89,7 @@ class PhotoPaintBackend:
                 'operation':'image-to-3dlab source projection','geometry_unchanged':True,
                 'non_basecolor_buffers_identical':True,'triangles':len(faces),
                 'fraction_atlas_trust_gt_half':float((weight*strength>.5).mean()),
+                'tone':tone,'tone_views':corrections,
                 'trust_map':output.with_suffix('.trust.png').name,
                 'limitations':['source lighting remains in RGB','unseen surfaces are not reconstructed','no geometry repair'],
                 'upstream_commit':'10e007b1998c5ffed0b09e16d4218c05a1803afb'}

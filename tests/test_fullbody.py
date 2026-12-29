@@ -105,6 +105,12 @@ def test_fullbody_motion_streams(tmp_path):
     result = fb.run(src, out)
     saved, data = fb.load(out)
     assert data[: len(raw)] == raw
+    attrs = saved["meshes"][0]["primitives"][0]["attributes"]
+    def stream(name, dtype):
+        acc = saved["accessors"][attrs[name]]
+        view = saved["bufferViews"][acc["bufferView"]]
+        return np.frombuffer(data, dtype, acc["count"] * 4, view["byteOffset"])
+    assert not stream("JOINTS_0", "u1")[stream("WEIGHTS_0", "<f4") == 0].any()
     assert result["bones"] == 19
     for sampler in saved["animations"][0]["samplers"]:
         assert saved["accessors"][sampler["input"]]["count"] == 121
@@ -242,3 +248,20 @@ def test_obscured_hands_ignore_projected_skirt_but_reject_fusion():
     assert np.flatnonzero(result[1]).tolist() == [4, 5]
     with pytest.raises(ValueError, match="fused"):
         split(edges + [(1, 2)])
+
+
+@pytest.mark.parametrize("neck", [0.80, 0.86])
+def test_jaw_below_neck_valley_follows_head_but_not_collar(neck):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    from openfigura.backends.fullbody import jaw_support
+
+    # A recessed throat, then a pronounced forward step at the chin.
+    x, y = np.meshgrid(np.linspace(-0.08, 0.08, 81), np.linspace(0.89, 1.045, 156))
+    z = np.where(y > 0.943, -0.132, -0.061)
+    points = np.stack((x, y, z), axis=-1).reshape(-1, 3) * neck
+    result = jaw_support(points, neck)
+    assert result is not None
+    assert result[(y.ravel() > 0.949) & (abs(x.ravel()) < 0.03)].min() > 0.999
+    assert result[y.ravel() < 0.938].max() == 0
+    assert jaw_support(points * [1, 1, 0], neck) is None

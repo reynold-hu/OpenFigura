@@ -115,6 +115,7 @@ After a disconnect, check the process and ledger before retrying.
 | `figura_inspect` | `{"task_root":"TASK","artifact":"model.glb"}` |
 | `figura_render` | `{"task_root":"TASK","facing":180,"samples":32}` |
 | `figura_fullbody` | `{"task_root":"TASK","profile":"armor"}` |
+| `figura_material_probe` | `{"task_root":"TASK","vision":false}` |
 | `figura_material_plan` | `{"style":"jelly","clear":true}` |
 
 The final row is an independent shader plan. It returns Principled socket

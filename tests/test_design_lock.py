@@ -91,3 +91,17 @@ def test_lock_does_not_allow_overwrite(character):
         engine.generate(character,"pixal3d",force=True)
     with pytest.raises(ValueError):
         engine.design_lock(character,"../wrong.blend")
+
+
+def test_portrait_lineage_rejects_alternate_source_and_changed_copy(tmp_path):
+    from openfigura.core.ops.design import _portrait_matches
+    task = Task.create(tmp_path)
+    source = task.root / 'input' / 'portrait.png'
+    source.write_bytes(b'original')
+    digest = sha256_file(source)
+    entry = dict(tone='portrait', portrait_source='input/portrait.png', portrait_sha256=digest)
+    assert _portrait_matches(task, {}, digest)
+    assert _portrait_matches(task, entry, digest)
+    assert not _portrait_matches(task, entry, 'different')
+    source.write_bytes(b'changed')
+    assert not _portrait_matches(task, entry, digest)

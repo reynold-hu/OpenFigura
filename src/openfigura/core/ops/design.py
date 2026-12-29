@@ -50,6 +50,16 @@ def _reference(task):
     return digest, files
 
 
+def _portrait_matches(task, entry, reference):
+    """A second exposure may be previewed but cannot define the frozen design."""
+    if entry.get("tone") != "portrait":
+        return True
+    if entry.get("portrait_sha256") != reference or not entry.get("portrait_source"):
+        return False
+    source = _local(task, entry["portrait_source"])
+    return source.is_file() and sha256_file(source) == reference
+
+
 def design_lock(task: Task, artifact="model-refined.glb", freeze=False, *, _diagnostic=False):
     """Freeze a reference-projected rest asset or check a derived rest candidate."""
     lock = task.root/"design-lock.json"
@@ -78,6 +88,7 @@ def design_lock(task: Task, artifact="model-refined.glb", freeze=False, *, _diag
                    e.get("input_sha256")==sha256_file(task.artifact("model.glb")) and
                    e.get("output_sha256")==digest and e.get("geometry_unchanged") and
                    e.get("non_basecolor_buffers_identical") and
+                   _portrait_matches(task, e, reference) and
                    all(e["reference_hashes"].get(k)==sha256_file(p) for k,p in files.items())
                    for e in task.entries):
             raise ValueError("Only verified same-geometry reference projection can become a baseline")

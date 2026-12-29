@@ -2670,3 +2670,117 @@ To recover the local UI experiments, see archive.json and removed/ in
 agent-release-01. Copy chosen files to their original relative paths in
 a separate checkout of 1630fcd. The full pre-edit wardrobe study notes are
 in removed/tools/body_first-notes.md. Archived material stays outside Git.
+
+### face-material-01 · lower-face motion and material evidence
+
+The source mesh for silver scarf has the same SHA-256 as fullbody-02/p4.
+Using X=.local/runs/face-material-01 and the archived task GLB, run
+openfigura fullbody "$X/tasks/senior" and the scene recipe in
+docs/fullbody-preview.md. Inspect after/result.json and after/motion.blend.
+The binder now uses the forward depth step at the jaw when the estimate
+from silhouette width lands too high. It does not repaint or reshape the face.
+Rebinding the chibi control reproduced the original motion GLB exactly
+(young.json). Generalization beyond the supported stance is unverified.
+
+Blender probe.py and probe-all.py on fullbody-02/p4 and after/motion.blend
+compare evaluated vertices against the rest-to-pose transform of Head.
+The measurement fixture uses 1,502 lower-face vertices in a fixed box
+chosen on the original mesh. It is outside the binding code. On frame 66,
+median vertical drift changed from -1.949% to -0.000039% of standing height.
+Maximum 3D residual over all 120 frames went from 2.8134% to 0.1162%.
+See face.png, squat.mp4 (before left, after right), after/motion.mp4 and
+after/godot.log. A 19-bone 5-second import has zero elbow loop error.
+The production audit on new weights reports 5 intersection frames. The
+independent fixed.sh rerun uses the same original triangle membership on
+both meshes. With those original regions the count went from 15 to 14,
+with 6,791 versus 6,788 overlapping triangle pairs. Stretch peak remains
+3,664 and delivery stays rejected. Visual approval pending.
+
+Local DMS source pin and license references are in LICENSES.md. The original
+clone is under Local/Opensource/ml-dms-dataset and an unmodified source
+snapshot is in X/upstream. The separately installed checkpoint is outside
+Git. CPU runs via openfigura material-probe TASK --vision on four tasks
+produced front/side masks, reports and counts in tasks/*/diagnostics.
+The earlier opaque-background pilot is excluded from the measurements.
+Check materials.png and report.json. Repeated via client.py over MCP on
+senior and titan, matching foreground class counts. No automatic assignment
+of rigid, hair, skin or cloth behavior. The PBR channel medians from the
+final material-probe pass match the four vision reports. Test evidence
+in final.log, python -m pytest -q tests, 758 passed on this Mac.
+
+### face-tone-01 · masked reference seam
+
+Source is the original silver-scarf-face2 model.glb, transforms, input
+and face ROI. The earlier face-material-01/after binding is the motion
+control. See .local/runs/face-tone-01/packed for Blender frame 66 with
+gray material, unlit base color and lit views. The hard forehead step
+was already visible in the projected base color. Original and clay
+controls lacked the step. The source mask was binary. The earlier
+light/ and v1/ previews used mismatched alpha handling for loose PNGs.
+The packed controls and final full GLB imports supersede those previews.
+
+Run rebuild.sh in the batch with Z set to the batch, X to face-material-01,
+E to the original artifacts and T to tools/body_first. Uses refine-texture
+--tone local, then fullbody on model-refined.glb and the same fixed Blender
+views. replay.py verified raw MCP output matches the previous GLB hash,
+and local MCP matches the CLI hash. verify.py compared all protected
+buffer views including geometry, skin, UVs and the animation. The full
+audit hash also matched. The original collision and stretch failures stand.
+Godot loaded 19 bones, 5 seconds, zero elbow loop error (godot.log).
+
+At frame 66 in a fixed frontal forehead crop x=[209,268), y=[148,167)
+of the 480-square render, median per-column maximum vertical RGB distance
+fell from 31.78 to 8.77 in 8-bit code values. This local edge metric
+cannot measure likeness. Eyelid artifacts remain. See comparison.png,
+diagnosis.png, squat.mp4 (43 frames, 24 fps), verified/motion.blend,
+verified/motion.glb and report.json. Visual approval pending. Local
+python -m pytest -q tests returned 762 passed in suite.log.
+
+## face-precision-01 · Single-capture portrait and animated game pack trial
+
+Evidence root `.local/runs/face-precision-01/`, indexed locally. Source
+`2026-10-17-face-ab/tasks/silver-scarf-face2`. Reused the existing static
+model and original 1664 × 2496 input. No new geometry generation. Replay
+in a fresh output directory with the environment of `rebuild.sh` and
+`replay.py`. CLI refine-texture --tone portrait --portrait-source with
+the calibrated view and mask and the MCP equivalent produced identical
+SHA-256 d2cd1d2eb887467df7863a04f3a44912d6f979b81866540d4b4664ed8ba648d1.
+The initial rejected alignment lives in failed-01. The eye anchor now
+compares lid outlines to each other and allows off-centre pupils. ECC
+0.9992 measures same-frame registration only. Eye contour offsets were
+(-5.62, 2.90) and (3.81, 4.66) pixels in the calibrated frame.
+
+Blender re-import, fixed light, frame 66. See history.png (raw, local,
+portrait), comparison.png, squat.mp4 (43 frames, 24 fps), verified/motion.blend,
+verified/motion.glb and report.json generated with boards.sh and verify.py.
+The previous forehead patch vertical RGB p95 was 27.85 raw, 8.66 local,
+8.77 portrait. The new pass keeps smoother shading than raw, with a slight
+regression from local. Oblique eyelid fold remains. No independent eyeballs.
+No change to the prior motion audit hash or effective skin weights. The new
+writer cleared 586080 unused joint indices. Node validator/check.cjs using
+Khronos 2.0.0-dev.3.10 on verified/motion.glb reported 0 errors, 0 warnings,
+4 infos and 6 hints. Old report truncated after 50 issues. Godot 4.7.2
+fullbody_check.gd read 19 bones and a 5 s loop. Blender sampled 121 times,
+including the duplicate endpoint. Intersections at 0,1,2,118,119 and the
+repeated 120. 3664 peak doubled edges. Fullbody rejected.
+
+Tested external meshoptimizer gltfpack 1.3.0 with keep_animation_sampling
+enabled and no topology overrides. Commands openpack.sh, mid.sh, trials.sh,
+compact.sh. Files game-pack*/provenance.json, lod*/audit.json, budget.png.
+The raw 996820 triangle GLB weighs 93382672 bytes. At 844110 triangles,
+43666336 bytes, the topology comparison passed but sampled peak doubled
+edges rose to 3844. The 154080 triangle variant passed Khronos and Godot,
+but duplicate faces rose from 321 to 858, non-manifold edges from 4059 to
+4635 and maximum edge extension from 1.01% to 3.15% of height. Quarantined.
+The middle trial also failed topology. Blender imported 844062 and 153934
+triangles for the two illustrated reductions. Use actual imported counts
+for deformation checks. Never inherit mechanical approval across packing.
+Only the GLB counts are used for disk budget comparisons. See all.log for
+`.venv/bin/python -m pytest -q tests` (767 passed), targeted.log for 39
+focused tests. No Unity or Unreal test, commercial clearance or visual approval.
+
+Control with simplification disabled (`compact.sh`, `compact-check.sh`)
+produced 996628 GLB triangles, 49247672 bytes and a clean validator report.
+The imported geometry still had 5 collision frames and peaked at 4048 doubled
+edges. Keep this diagnostic separate from the original. The local trial
+directory game-pack-lossless names the experiment only. Output is not lossless.

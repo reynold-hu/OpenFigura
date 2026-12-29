@@ -20,6 +20,7 @@ fullbody = ["numpy>=1.26", "scipy>=1.11", "Pillow>=10"]
 mcp = ["mcp>=1.2"]
 detail = ["numpy>=1.26", "Pillow>=10", "scipy>=1.11"]
 face = ["mediapipe>=1.1"]
+portrait = ["openfigura[detail,face]", "opencv-contrib-python>=4.8"]
 dev = ["openfigura[mcp,fullbody]", "pytest>=8"]
 
 [project.scripts]

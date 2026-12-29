@@ -110,7 +110,7 @@ class FaceAlignBackend:
                                    'model_sha256': digest,
                                    'limits': 'realistic frontal faces; stylized/profile inputs may detect zero faces'})
 
-    def detect(self, image: Path) -> dict:
+    def detect(self, image: Path, *, max_faces: int = 1) -> dict:
         import numpy as np
         import mediapipe as mp
         from PIL import Image
@@ -120,7 +120,7 @@ class FaceAlignBackend:
         arr = np.asarray(Image.open(image).convert('RGB'))
         options = vision.FaceLandmarkerOptions(
             base_options=mpt.BaseOptions(model_asset_path=str(path)),
-            running_mode=vision.RunningMode.IMAGE, num_faces=1,
+            running_mode=vision.RunningMode.IMAGE, num_faces=max_faces,
             output_face_blendshapes=True)
         landmarker = vision.FaceLandmarker.create_from_options(options)
         try:
@@ -129,6 +129,8 @@ class FaceAlignBackend:
             landmarker.close()
         if not result.face_landmarks:
             return {'faces': 0, 'landmarks': [], 'blendshapes': []}
+        if len(result.face_landmarks) > 1:
+            raise ValueError("Ambiguous portrait, expected a single face")
         face = result.face_landmarks[0]
         points = [(lm.x, lm.y, getattr(lm, 'z', 0.0) or 0.0) for lm in face]
         blend = ({} if not result.face_blendshapes else

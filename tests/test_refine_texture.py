@@ -88,3 +88,38 @@ def test_generate_records_existing_raw_geometry_and_camera_evidence(setup,monkey
     result=engine.generate(task,'fixture')
     assert result['intermediate_hashes']['model.ply']
     assert result['intermediate_hashes']['model.svviews/transforms.json']
+
+
+def test_local_tone_requires_mask_before_staging(setup):
+    task, views = setup
+    with pytest.raises(ValueError, match="mask"):
+        engine.refine_texture(task, views, tone="local")
+    with pytest.raises(ValueError, match="tone"):
+        engine.refine_texture(task, views, tone="bad")
+    assert not (task.root/"input/texture-reference").exists()
+
+
+def test_portrait_requires_matching_inputs_before_staging(setup):
+    task, views = setup
+    with pytest.raises(ValueError, match="portrait_source"):
+        engine.refine_texture(task, views, views/'front.png', tone="portrait")
+    with pytest.raises(ValueError, match="portrait_source"):
+        engine.refine_texture(task, views, portrait_source=views/'front.png')
+    assert not (task.root/'input/texture-reference').exists()
+
+
+def test_portrait_stages_original_with_digest(setup, monkeypatch):
+    import hashlib
+    pytest.importorskip("scipy")
+    task, views = setup
+    class Portrait(Painter):
+        def refine(self, *args, tone, portrait_source, **kwargs):
+            assert tone == 'portrait'
+            assert portrait_source.parent.parent == task.root/'input'
+            assert portrait_source.read_bytes() == b'fixture'
+            return super().refine(*args, **kwargs)
+    monkeypatch.setattr(registry, "get", lambda _: Portrait())
+    report = engine.refine_texture(task, views, views/'front.png', tone='portrait',
+                                   portrait_source=views/'front.png')
+    assert report['portrait_sha256'] == hashlib.sha256(b'fixture').hexdigest()
+    assert (task.root/report['portrait_source']).is_file()

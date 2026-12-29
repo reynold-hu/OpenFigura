@@ -128,3 +128,17 @@ ffmpeg -framerate 24 -i "$OUT/frames/frame-%03d.png" \
 Open motion.blend to inspect the rig and play the timeline. Diagnostic
 exports stay separate from the original model. Earlier comparison scripts
 expect the original study layout and are optional.
+
+## Lower face support
+
+On centered humanoids a width minimum can run across the face when
+long hair hides the neck. The binder now checks for a sustained forward
+step in the central depth profile above the throat. If present it extends
+head support over the projecting jaw and fades the influence at the sides
+and behind the chin. The rest mesh, animation curves and pivot positions
+are unchanged. Without this evidence the old weights are retained.
+The rule is a geometric heuristic for neutral upright bodies. Inspect
+beards, high collars, masks and unusual proportions independently.
+No expression rig or skin appearance is inferred. Changing dominant bone
+weights can change audit regions. Compare fixed original regions when
+assessing collision improvements.

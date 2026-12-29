@@ -29,6 +29,12 @@ def build():
 
     app = _Server("openfigura")
 
+    @app.tool(description="Inspect GLB PBR factors and maps. vision=true renders front and side for optional DMS46. "
+              "Advisory image labels never authorize physics changes.")
+    def figura_material_probe(task_root: str, artifact: str = "model.glb", vision: bool = False,
+                              facing: int = 180) -> dict:
+        return engine.material_probe(Task.open(Path(task_root)), artifact, vision, facing)
+
     @app.tool(description="Experimental full-body skin and motion for an upright Pixal GLB. "
               "Use profile armor for armored bipeds or humanoid for people. Returns sampled collision and stretch diagnostics.")
     def figura_fullbody(task_root: str, artifact: str = "model.glb", profile: str = "humanoid") -> dict:
@@ -192,13 +198,16 @@ def build():
                                output=output, head_fraction=head_fraction, expand=expand)
 
     @app.tool(description="[experimental] Project calibrated RGBA reference pixels onto BaseColor. "
-              "Preserves original model; produces model-refined.glb and a trust map. "
+              "Use tone=local with a face ROI mask to balance colour and soften seams. Writes a copy. "
+              "For tone=portrait provide the face mask and the same higher-resolution photo in portrait_source. "
               "Does not fix geometry or recover physically correct albedo.")
     def figura_refine_texture(task_root: str, views_dir: str,
                               roi_mask: str | None = None,
-                              strength: float = 1.0) -> dict:
+                              strength: float = 1.0, tone: str = "raw",
+                              portrait_source: str | None = None) -> dict:
         return engine.refine_texture(Task.open(Path(task_root)), Path(views_dir),
-                                     Path(roi_mask) if roi_mask else None, strength)
+                                     Path(roi_mask) if roi_mask else None, strength, tone,
+                                     Path(portrait_source) if portrait_source else None)
 
     @app.tool(description="[core] Render neutral multi-view frames (front/side/back/3-4) "
               "with headless Blender. Use facing=180 if the model front points +Y.")
@@ -320,7 +329,9 @@ def build():
 
     @app.tool(description="[core] Game/WebGL GLB runtime optimization & optional meshopt packing via "
               "external gltfpack (MIT). Preserves source, emits <stem>-packed.glb + machine report, "
-              "and refuses topology regressions unless allow_topology_regression=True is passed explicitly.")
+              "and refuses topology regressions unless allow_topology_regression=True is passed explicitly. "
+              "Use params.keep_animation_sampling=true to disable resampling. Changes to clip names, "
+              "skin count or joint count are always rejected.")
     def figura_pack(task_root: str, params: dict | None = None,
                     artifact: str = "model.glb") -> dict:
         return engine.pack(Task.open(Path(task_root)), params, artifact=artifact)

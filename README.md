@@ -13,7 +13,7 @@
 
 Give your existing agent a reference image. Ask it to generate a textured mesh,
 render it in Blender, try a walk cycle and bring back the frames where it breaks.
-OpenFigura provides **44 tools over local MCP and CLI**, a portable Skill and
+OpenFigura provides **45 tools over local MCP and CLI**, a portable Skill and
 a task folder that another agent can pick up.
 
 The host handles conversation and model choice. OpenFigura runs the operations
@@ -166,6 +166,12 @@ limits](docs/fullbody-preview.md) and [run evidence](docs/PROGRESS.md).
 ![Character and tarot box with neutral renders](assets/showcase-stylized-and-prop.jpg)
 
 </details>
+
+## Material evidence
+
+Use [material-probe](docs/material-probe.md) to read GLB shader values
+and optionally compare local DMS46 predictions on two Blender views.
+Image labels inform inspection. Physics stays unassigned.
 
 ## Choose an operation
 

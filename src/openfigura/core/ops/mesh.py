@@ -14,8 +14,21 @@ from openfigura.core.task import Task, sha256_file
 
 
 def refine_texture(task: Task, views_dir: Path, roi_mask: Path | None = None,
-                   strength: float = 1.0) -> dict:
+                   strength: float = 1.0, tone: str = "raw",
+                   portrait_source: Path | None = None) -> dict:
     """Preserve original; emit a source-projected, independently reviewable candidate."""
+    if tone not in ("raw", "local", "portrait"):
+        raise ValueError("Expected raw, local or portrait tone")
+    if (portrait_source is not None) != (tone == "portrait"):
+        raise ValueError("portrait_source is required exclusively for portrait mode")
+    if portrait_source is not None and not portrait_source.is_file():
+        raise FileNotFoundError(portrait_source)
+    if tone in ("local", "portrait"):
+        if roi_mask is None:
+            raise ValueError("Local tone requires an ROI mask")
+        import importlib.util
+        if importlib.util.find_spec("scipy") is None:
+            raise RuntimeError("Local tone requires openfigura[detail]")
     if not isinstance(strength, (int, float)) or not math.isfinite(strength) or not 0 <= strength <= 1:
         raise ValueError('strength must be finite and between 0 and 1')
     model = task.artifact('model.glb')
@@ -29,6 +42,8 @@ def refine_texture(task: Task, views_dir: Path, roi_mask: Path | None = None,
     meta = json.loads(metadata.read_text(encoding='utf-8'))
     if not meta.get('frames'):
         raise ValueError('reference camera set has no frames')
+    if portrait_source is not None and len(meta["frames"]) != 1:
+        raise ValueError("Portrait requires a single calibrated frame")
     files = {'transforms.json': metadata}
     for frame in meta['frames']:
         name = frame['file_path']
@@ -45,7 +60,8 @@ def refine_texture(task: Task, views_dir: Path, roi_mask: Path | None = None,
     if not caps.available:
         raise RuntimeError('texture refinement unavailable: ' + caps.reason)
     staged = task.root / 'input' / 'texture-reference'
-    if staged.exists():
+    portrait_dir = task.root / "input" / "texture-portrait"
+    if staged.exists() or (portrait_source is not None and portrait_dir.exists()):
         raise FileExistsError('reference evidence already exists; use a new task')
     staged.mkdir()
     hashes = {}
@@ -61,10 +77,18 @@ def refine_texture(task: Task, views_dir: Path, roi_mask: Path | None = None,
         hashes['roi_mask'] = sha256_file(mask)
     evidence = {'backend': 'photo-paint', 'input_sha256': sha256_file(model),
                 'views_dir': staged.relative_to(task.root).as_posix(),
-                'reference_hashes': hashes, 'strength': strength,
+                'reference_hashes': hashes, 'strength': strength, 'tone': tone,
                 'artifact': output.relative_to(task.root).as_posix()}
     try:
-        result = backend.refine(model, staged, output, mask=mask, strength=strength)
+        options = {"tone": tone} if tone != "raw" else {}
+        if portrait_source is not None:
+            portrait_dir.mkdir()
+            source_copy = portrait_dir / portrait_source.name
+            shutil.copy2(portrait_source, source_copy)
+            evidence.update(portrait_source=source_copy.relative_to(task.root).as_posix(),
+                            portrait_sha256=sha256_file(source_copy), visual_approval="pending")
+            options["portrait_source"] = source_copy
+        result = backend.refine(model, staged, output, mask=mask, strength=strength, **options)
         evidence.update(result)
         if not result.get('produced') or not output.is_file():
             raise RuntimeError(f'texture refinement exited {result.get("exit_code")}: {result.get("stderr_tail", "")}')
@@ -341,6 +365,10 @@ def pack(task: Task, params: dict | None = None, artifact: str = 'model.glb') ->
         after_inspect = inspect_glb(out)
         if not after_inspect['ok']:
             raise RuntimeError('packed GLB failed structural inspection: ' + '; '.join(after_inspect['problems']))
+        # A readable GLB can silently lose rig data during optimization.
+        for key in ("has_skinning", "skins", "joint_count", "animation_clips"):
+            if before_inspect[key] != after_inspect[key]:
+                raise RuntimeError(f"gltfpack changed {key}, refusing animated delivery")
         after_topo = None
         topo_status = 'skipped_meshopt' if cfg['meshopt'] else 'unavailable'
         regressions = []

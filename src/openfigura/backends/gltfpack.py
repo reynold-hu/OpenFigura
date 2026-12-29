@@ -28,6 +28,7 @@ SUPPORTED_PARAMS = {
     "keep_names",
     "keep_materials",
     "keep_extras",
+    "keep_animation_sampling",
     "allow_topology_regression",
     "timeout_s",
 }
@@ -48,11 +49,12 @@ def validate_pack_params(params: dict[str, Any] | None) -> dict[str, Any]:
         "keep_names": raw.get("keep_names", True),
         "keep_materials": raw.get("keep_materials", True),
         "keep_extras": raw.get("keep_extras", True),
+        "keep_animation_sampling": raw.get("keep_animation_sampling", False),
         "allow_topology_regression": raw.get("allow_topology_regression", False),
         "timeout_s": raw.get("timeout_s", 600),
     }
     for key in ("lock_border", "attribute_weights", "meshopt", "quantize",
-                "keep_names", "keep_materials", "keep_extras", "allow_topology_regression"):
+                "keep_names", "keep_materials", "keep_extras", "keep_animation_sampling", "allow_topology_regression"):
         if type(out[key]) is not bool:
             raise ValueError(f"{key} must be a boolean")
     ratio = out["simplify_ratio"]
@@ -122,6 +124,9 @@ class GltfpackBackend:
             argv.append("-km")
         if cfg["keep_extras"]:
             argv.append("-ke")
+        if cfg["keep_animation_sampling"]:
+            # Avoid gltfpack's default 30 Hz resampling and keep constant tracks.
+            argv += ["-af", "0", "-ac"]
         if cfg["meshopt"]:
             argv.append("-cc")
         if cfg["simplify_ratio"] is not None:
