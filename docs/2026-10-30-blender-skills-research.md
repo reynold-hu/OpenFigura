@@ -73,3 +73,18 @@ Codex skills 路径，再通过 MCP 控制 Blender。
 `~/Desktop/Local/Opensource/blender-skills`，便于后续逐个技能审阅。下一步若要
 实现，优先做一个 1 个入口的 OpenFigura director skill 和一个候选 QA/对比报告，
 然后用当前 `skin-probe` 与 `motion-gate` 真实验证，不先引入 94 个目录。
+
+## Follow-up · 2.1.0 / body-first-09
+
+Fast-forwarded the external checkout to
+[357fc8f](https://github.com/arjun988/blender-skills/tree/357fc8f940ecebb71ded65d114c1f4b8ee115c26/.claude/skills).
+Counted 95 canonical skill files, excluding editor mirrors. Reviewed the
+cloth-sim presets, pin-and-collide and baking references, and qa-review.
+The MIT notice is in tools/body_first/BLENDER_SKILLS_LICENSE.
+No upstream scripts, runtime MCP connection or external services required.
+
+The source-checkout experiment translates soft pin falloff, pre-roll,
+stiffness differentiation and evidence-based review into deterministic
+checks. OpenFigura owns the numerical solver, clearances, convergence
+diagnostic, Blender baking and Godot playback. See tools/body_first/README.md.
+No automatic shipping decision follows from the upstream skill descriptions.
