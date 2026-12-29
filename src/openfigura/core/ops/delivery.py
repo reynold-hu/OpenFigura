@@ -73,6 +73,8 @@ def export(task: Task, dest: Path, fmt: str = "glb", artifact: str = "model.glb"
     if fmt not in SUPPORTED_FORMATS:
         raise ValueError(f"format {fmt!r} unsupported; supported: {list(SUPPORTED_FORMATS)}")
     resolved_options = _resolve_export_options(fmt, options)
+    from .design import require_design
+    require_design(task,artifact)
     glb = _model(task, artifact)
     report_path = task.root / ("inspect.json" if artifact == "model.glb" else glb.stem + "-inspect.json")
     if not glb.is_file():
@@ -190,6 +192,9 @@ def review(task: Task, verdict: str, reviewer: str, note: str = '',
     model = _model(task, artifact)
     if not model.is_file():
         raise FileNotFoundError('nothing to review; run generate first')
+    if verdict == "approved":
+        from .design import require_design
+        require_design(task,artifact)
     review_path = task.root / ('review.json' if artifact == 'model.glb'
                                else model.stem + '-review.json')
     if review_path.exists():

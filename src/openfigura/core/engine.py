@@ -1,4 +1,4 @@
-"""Engine facade: local asset operations shared by CLI, MCP, and Web Studio frontends.
+"""Engine facade: local asset operations shared by CLI and MCP frontends.
 
 All domain implementations live under ``openfigura.core.ops.*`` so each verb
 domain can evolve and version its stage cache independently without invalidating
@@ -8,6 +8,12 @@ for every frontend.
 from __future__ import annotations
 
 import os
+
+from openfigura.core.ops.fullbody import fullbody
+from openfigura.core.ops.cloth import cloth_repair
+from openfigura.core.ops.repair import skin_repair
+from openfigura.core.material_intent import material_plan
+from openfigura.core.ops.design import design_lock
 
 from openfigura import __version__
 from openfigura.core import registry
@@ -78,7 +84,7 @@ from openfigura.core.ops.rigging import (
     transfer_rig,
 )
 from openfigura.core.preflight import preflight
-from openfigura.core.task import Task, sha256_file
+from openfigura.core.task import Task, new_task, sha256_file
 from openfigura.core.workflow import Workflow
 
 __all__ = [
@@ -122,6 +128,12 @@ __all__ = [
     "sha256_file",
     "skin_check",
     "skin_probe",
+    "fullbody",
+    "cloth_repair",
+    "skin_repair",
+    "material_plan",
+    "new_task",
+    "design_lock",
     "transfer_rig",
     "workflow_cancel",
     "workflow_resume",

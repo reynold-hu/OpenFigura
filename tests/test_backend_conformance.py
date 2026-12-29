@@ -46,7 +46,7 @@ def test_backend_conformance(backend_id: str):
     if not caps.available:
         assert caps.reason.strip(), f"unavailable backend {backend_id} must report a non-empty reason"
 
-    # Notes must always be cleanly JSON-serializable for CLI, MCP, and Web Studio.
+    # Notes must always be cleanly JSON-serializable for CLI and MCP.
     serialized = json.dumps(caps.notes, ensure_ascii=False)
     assert isinstance(serialized, str)
 

@@ -607,6 +607,12 @@ def execute(task: Task, step: str, inputs: list[dict], params: dict | None = Non
     unknown = sorted(set(params) - spec['allowed'])
     if unknown:
         raise ValueError(f'unsupported parameters for {step}: {unknown}')
+    if step == 'export':
+        from .design import require_design
+        name = params.get("artifact", "model.glb")
+        for ref in refs:
+            if ref.kind == "model" and Path(ref.task_relative_path).name == name:
+                require_design(task, name, staged_digest=ref.sha256)
     if step == 'animate':
         if type(params.get('accept_nc_license', False)) is not bool:
             raise ValueError('accept_nc_license must be a boolean')
@@ -625,9 +631,10 @@ def execute(task: Task, step: str, inputs: list[dict], params: dict | None = Non
                 'outputs': stage['outputs']}
     started = time.monotonic()
     workflow.claim(stage['stage_id'])
-    sandbox = Task.create(task.root / 'stages', name=stage['stage_id'])
-    sandbox.record('stage', {**identity, 'inputs': stage['inputs'], 'params': stage['params']})
+    sandbox = None
     try:
+        sandbox = Task.create(task.root / 'stages', name=stage['stage_id'])
+        sandbox.record('stage', {**identity, 'inputs': stage['inputs'], 'params': stage['params']})
         staged = _stage_inputs(task, refs, sandbox)
         result = spec['run'](sandbox, staged, params)
         pairs = spec['outputs'](sandbox, params, result)
@@ -636,8 +643,9 @@ def execute(task: Task, step: str, inputs: list[dict], params: dict | None = Non
         workflow.complete(stage['stage_id'], outputs)
     except Exception as exc:
         reason = f'{type(exc).__name__}: {exc}'
-        sandbox.record('stage_result', {'stage_id': stage['stage_id'], 'status': 'fail',
-                                        'error': reason})
+        if sandbox is not None:
+            sandbox.record('stage_result', {'stage_id': stage['stage_id'], 'status': 'fail',
+                                            'error': reason})
         workflow.fail(stage['stage_id'], reason)
         task.record('execute', {**identity, 'status': 'fail', 'error': reason,
                                 'wall_seconds': round(time.monotonic() - started, 2)})

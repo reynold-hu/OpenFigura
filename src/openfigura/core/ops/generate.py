@@ -79,8 +79,19 @@ def generate(task: Task, backend_id: str, params: dict | None = None,
     image = next((p for p in inputs if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}), None)
     if image is None:
         raise ValueError("input folder has no readable image")
+    locked = (task.root / "design-lock.json").exists() or any(
+        entry["step"] == "design_lock" and entry.get("freeze") and entry.get("status") == "review"
+        for entry in Task.open(task.root).entries
+    )
     if dry_run:
-        return _plan_generate(task, backend_id, params or {}, force, image)
+        plan = _plan_generate(task, backend_id, params or {}, force, image)
+        if locked:
+            plan["would_proceed"] = False
+            plan["would_refuse"] = True
+            plan["blockers"].append("Start a new task to regenerate a locked character")
+        return plan
+    if locked:
+        raise ValueError("Start a new task to regenerate a locked character")
     check = preflight(task.root / "input" / image.name)
     task.record("preflight", check)
     if not check["ok"] and not force:

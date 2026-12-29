@@ -4,7 +4,7 @@ Layout (everything relative, so a task folder can be moved or zipped):
 
     <task-id>/
         input/            reference image copy + sha256
-        model.glb         generated asset (or artifacts/<name>)
+        artifacts/        generated assets, including model.glb
         render/           neutral multi-view frames
         inspect.json      structural report
         provenance.json   the ledger: commands, hashes, timings
@@ -96,11 +96,18 @@ class Task:
 
     @classmethod
     def create(cls, out_dir: Path, name: str | None = None) -> "Task":
-        task_id = name or time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
+        task_id = name if name is not None else time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
+        if (not isinstance(task_id, str) or not task_id.strip() or task_id in {".", ".."}
+                or any(c in task_id for c in "/\\:\0")):
+            raise ValueError("Task name must be a single directory name")
         root = Path(out_dir) / task_id
-        (root / "input").mkdir(parents=True, exist_ok=True)
-        (root / "render").mkdir(parents=True, exist_ok=True)
-        (root / "artifacts").mkdir(parents=True, exist_ok=True)
+        # Claim the directory atomically before writing the initial ledger.
+        try:
+            root.mkdir(parents=True, exist_ok=False)
+        except FileExistsError as exc:
+            raise ValueError(f"Task path already exists: {root}. Open the existing task or choose a new name.") from exc
+        for child in ("input", "render", "artifacts"):
+            (root / child).mkdir()
         task = cls(root=root, id=task_id, created_utc=time.time())
         task._flush()
         return task
@@ -166,3 +173,10 @@ class Task:
         finally:
             if path is not None and path.exists():
                 path.unlink()
+
+
+def new_task(image: Path, out_dir: Path, name: str | None = None) -> tuple[Task, str]:
+    if not image.is_file():
+        raise FileNotFoundError(image)
+    task = Task.create(out_dir, name=name)
+    return task, task.stage_input(image)

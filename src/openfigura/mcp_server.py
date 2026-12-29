@@ -6,10 +6,8 @@ opencode's opencode.json:
     {"mcp": {"openfigura": {"type": "local",
       "command": [".venv/bin/openfigura-mcp"], "enabled": true}}}
 
-Generation is intentionally NOT awaited inside a single tool call for long
-runs: `figura_generate` blocks (backends report their own wall time), and
-clients are expected to run it with generous timeouts. Progress streaming is
-a v0.3 item.
+Generation blocks until the backend returns. Allow a long client timeout
+and inspect the task ledger before retrying an interrupted call.
 """
 from __future__ import annotations
 
@@ -30,6 +28,17 @@ def build():
                 "MCP extra not installed: pip install 'openfigura[mcp]'") from exc
 
     app = _Server("openfigura")
+
+    @app.tool(description="Experimental full-body skin and motion for an upright Pixal GLB. "
+              "Use profile armor for armored bipeds or humanoid for people. Returns sampled collision and stretch diagnostics.")
+    def figura_fullbody(task_root: str, artifact: str = "model.glb", profile: str = "humanoid") -> dict:
+        return engine.fullbody(Task.open(Path(task_root)), artifact, profile)
+
+    @app.tool(description="Bake garment corrections on a copy of a task .blend and audit every frame. "
+              "Provide distinct mesh object names. Rejected results are diagnostic only.")
+    def figura_cloth_repair(task_root: str, body: str, garments: list[str],
+                            artifact: str = "model.blend") -> dict:
+        return engine.cloth_repair(Task.open(Path(task_root)), body, garments, artifact)
 
     @app.tool(description='[core] Bake high-to-low tangent normals, AO and optional lighting-free albedo with CPU Blender. '
               'Static models before rigging; target must have UVs. Preserves sources and emits GLB/Blend/PNGs/report.')
@@ -68,11 +77,10 @@ def build():
                         "notes": caps.notes or None}
         return out
 
-    @app.tool(description="[core] Create a task workspace and stage a reference image.")
+    @app.tool(description="[core] Stage an image in a fresh task. Omit name for unique IDs. Existing directories are refused.")
     def figura_new_task(image_path: str, out_dir: str = "tasks",
                         name: str | None = None) -> dict:
-        task = Task.create(Path(out_dir), name=name)
-        digest = task.stage_input(Path(image_path))
+        task, digest = engine.new_task(Path(image_path), Path(out_dir), name)
         return {"task_root": str(task.root), "task_id": task.id, "input_sha256": digest}
 
     @app.tool(description="[core] Deterministic input-quality checks (resolution, alpha, "
@@ -229,6 +237,20 @@ def build():
                            params: dict | None = None) -> dict:
         return engine.print_check(Task.open(Path(task_root)), params,
                                   artifact=artifact)
+
+    @app.tool(description="Freeze a verified projection or compare a rest asset to the locked front view. No visual approval.")
+    def figura_design_lock(task_root: str, artifact: str="model-refined.glb", freeze: bool=False) -> dict:
+        return engine.design_lock(Task.open(Path(task_root)), artifact, freeze)
+
+    @app.tool(description="Plan clay or jelly Principled shader values. No file writes or motion generation. "
+              "For coat or shoes supply the names of confirmed masks from the asset.")
+    def figura_material_plan(style: str, scope: str = "all", masks: list[str] | None = None,
+                             clear: bool = False, bounce: bool = False) -> dict:
+        return engine.material_plan(dict(scope=scope, style=style, clear=clear, bounce=bounce), masks or [])
+
+    @app.tool(description="Experimental arm separation for one rigged .blend. Review candidates only.")
+    def figura_skin_repair(task_root: str, roots: list[str], artifact: str = "model.blend") -> dict:
+        return engine.skin_repair(Task.open(Path(task_root)), roots, artifact)
 
     @app.tool(description='[core] Read-only skin weight diagnostics with explicit config families and pairs. Successful execution does not accept skin, deformation or collision quality.')
     def figura_skin_check(task_root: str, config: dict, artifact: str = 'model.glb') -> dict:

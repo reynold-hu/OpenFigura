@@ -82,7 +82,37 @@ def test_server_initializes_and_lists_all_tools(server):
     _send(server, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
     listed = _read(server)
     tools = {tool["name"]: tool for tool in listed["result"]["tools"]}
-    assert len(tools) >= 34
+    assert len(tools) == 44
+    assert {"figura_cloth_repair", "figura_skin_repair", "figura_material_plan",
+            "figura_design_lock", "figura_fullbody"} <= set(tools)
+    assert "figura_studio_control" not in tools
     assert {"figura_generate", "figura_evaluate", "figura_score",
             "figura_print_check", "figura_inspect", "figura_export"} <= set(tools)
     assert tools["figura_generate"]["inputSchema"]["properties"]["dry_run"]["default"] is False
+
+
+def test_agent_can_plan_from_a_real_reference(server, tmp_path):
+    ref = Path(__file__).resolve().parents[1] / "golden/cases/xiaoman-front/input.png"
+    _send(server, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                   "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                              "clientInfo": {"name": "agent-test", "version": "1"}}})
+    assert "result" in _read(server)
+    _send(server, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def call(seq, name, **arguments):
+        _send(server, {"jsonrpc": "2.0", "id": seq, "method": "tools/call",
+                       "params": {"name": name, "arguments": arguments}})
+        result = _read(server)["result"]
+        assert not result.get("isError"), result
+        return json.loads(result["content"][0]["text"])
+
+    assert call(2, "figura_preflight", image_path=str(ref))["ok"]
+    task = call(3, "figura_new_task", image_path=str(ref), out_dir=str(tmp_path))
+    root = Path(task["task_root"])
+    ledger = (root / "provenance.json").read_bytes()
+    plan = call(4, "figura_generate", task_root=str(root), backend="pixal3d",
+                seed=42, dry_run=True)
+    assert plan["dry_run"] and not plan["executed"]
+    assert not list((root / "artifacts").iterdir())
+    assert (root / "provenance.json").read_bytes() == ledger
+    assert call(5, "figura_material_plan", style="jelly", clear=True)["inputs"]["Transmission Weight"] > 0

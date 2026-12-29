@@ -1,7 +1,7 @@
 """Local task catalog and verified cross-task cache lookup (stdlib-only).
 
 Scans a tasks root directory to summarize task workspaces for CLI scripts,
-CI checks, and the local Web Studio frontend without ever modifying task state.
+CI checks and external agents without ever modifying task state.
 """
 from __future__ import annotations
 

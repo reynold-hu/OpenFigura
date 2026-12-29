@@ -24,7 +24,7 @@ def test_cli_and_mcp_verbs_are_exact_mirrors():
     mcp_text = (ROOT / "src/openfigura/mcp_server.py").read_text(encoding="utf-8")
     cli_cmds = sorted(re.findall(r"""add_parser\(['"]([^'"]+)['"]""", cli_text))
     mcp_tools = sorted(re.findall(r"def (figura_[a-z0-9_]+)\(", mcp_text))
-    assert len(cli_cmds) == len(mcp_tools) == 39
+    assert len(cli_cmds) == len(mcp_tools) == 44
     cli_norm = {("new_task" if c == "new" else c.replace("-", "_")) for c in cli_cmds}
     mcp_norm = {t[len("figura_"):] for t in mcp_tools}
     assert cli_norm == mcp_norm

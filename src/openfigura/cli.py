@@ -19,6 +19,36 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="openfigura",
                                      description="local 3D asset production for agents")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("design-lock", help="Freeze verified Pixal projection or compare a rest candidate")
+    p.add_argument("task")
+    p.add_argument("--artifact", default="model-refined.glb")
+    p.add_argument("--freeze", action="store_true")
+    p.set_defaults(func=lambda a: _print(engine.design_lock(Task.open(Path(a.task)), a.artifact, a.freeze)))
+    p = sub.add_parser("material-plan", help="Plan Principled shader inputs without modifying the asset")
+    p.add_argument("--style", choices=("clay", "jelly"), required=True)
+    p.add_argument("--scope", choices=("all", "coat", "shoes"), default="all")
+    p.add_argument("--mask", action="append", default=[], help="Available named material mask")
+    p.add_argument("--clear", action="store_true")
+    p.add_argument("--bounce", action="store_true", help="Record a separate motion request")
+    p.set_defaults(func=lambda a: _print(engine.material_plan(
+        dict(scope=a.scope, style=a.style, clear=a.clear, bounce=a.bounce), a.mask)))
+    p = sub.add_parser("fullbody", help="Bind standing Pixal humanoid and audit walk, squat and arm raise")
+    p.add_argument("task")
+    p.add_argument("--artifact", default="model.glb")
+    p.add_argument("--profile", choices=("humanoid", "armor"), default="humanoid")
+    p.set_defaults(func=lambda a: _print(engine.fullbody(Task.open(Path(a.task)), a.artifact, a.profile)))
+    p = sub.add_parser("cloth-repair", help="Bake and audit garment corrections on a copy of a .blend")
+    p.add_argument("task")
+    p.add_argument("--body", required=True)
+    p.add_argument("--garment", action="append", required=True)
+    p.add_argument("--artifact", default="model.blend")
+    p.set_defaults(func=lambda a: _print(engine.cloth_repair(
+        Task.open(Path(a.task)), a.body, a.garment, a.artifact)))
+    p = sub.add_parser("skin-repair", help="experimental arm separation on a rigged .blend")
+    p.add_argument("task")
+    p.add_argument("--root", action="append", required=True)
+    p.add_argument("--artifact", default="model.blend")
+    p.set_defaults(func=lambda a: _print(engine.skin_repair(Task.open(Path(a.task)), a.root, a.artifact)))
 
     p = sub.add_parser('skin-probe',help='fixed bone deformation diagnostics with closeups; not accepted motion')
     p.add_argument('task');p.add_argument('--artifact',default='model.glb');p.add_argument('--config',required=True)
@@ -408,8 +438,7 @@ def _probe(bid: str) -> dict:
 
 
 def _cmd_new(args) -> None:
-    task = Task.create(Path(args.out), name=args.name)
-    digest = task.stage_input(Path(args.image))
+    task, digest = engine.new_task(Path(args.image), Path(args.out), args.name)
     _print({"task_id": task.id, "root": str(task.root), "input_sha256": digest})
 
 
