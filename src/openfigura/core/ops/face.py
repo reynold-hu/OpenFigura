@@ -44,6 +44,8 @@ def face_landmarks(task: Task, image: str | None = None) -> dict:
     try:
         detection = backend.detect(path)
         evidence['faces'] = detection['faces']
+        if 'window' in detection:
+            evidence['window'] = detection['window']
         if detection['faces'] == 0:
             evidence.update(status='no-face',
                             note='no face detected; stylized or profile input; not retried silently')

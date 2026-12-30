@@ -212,3 +212,45 @@ The Godot check samples the elbow loop, gaze and lid morphs. Run structural
 validation and inspect the actual art before distribution. Budget seven
 draws for the current experimental export. Do not ship a packed version
 without repeating the skin, morph, animation and material checks.
+
+### Inspecting the lid and cheek transition
+
+The character pass fits a smooth shading normal across the aperture from
+nearby visible skin. It measures the lateral depth in eye half-widths
+(`finish.eyes[].temple_depth`). The pair's `recess` value controls how far
+the peripheral strip turns back into a receding temple. A tall opening
+uses a flatter lid over the globe. Detection uses local luminance and can
+retry a missing socket pair with a smaller morphology kernel. A narrow
+pair also needs narrow contours in the verified original.
+
+For lower openings, the face pass estimates fine dark lines from the source
+using the two eyes as registration anchors. It limits the transfer to
+visible, front-facing skin near the lower lid, outer corner and smile fold.
+The GLB stores the multiplier in normalized RGBA vertex colours on the body
+when any quantized values differ from white. The atlas is unchanged by
+this step. Inspect `finish.cheek_detail_vertices` and check that your target
+material reads COLOR_0. These are static appearance details. The tool has
+no muscle-driven cheek displacement or mouth animation.
+
+A full-length reference may miss face detection at native scale. When
+MediaPipe finds no face in a square or portrait image, it also checks the
+top-centre window at 40% of image height, capped at the image width. A
+successful face-landmarks record includes the detection window in pixels.
+Landmarks remain normalized to the original full image. Multiple faces
+still fail. For a calibrated portrait refinement, use the same generation
+task and its own single-view camera input. Verify the result of each
+command before continuing.
+
+```sh
+cp -n "$TASK/artifacts/model.svviews/input.png" "$TASK/input/calibrated.png"
+openfigura face-landmarks "$TASK" --image input/calibrated.png
+openfigura face-mask "$TASK" --image input/calibrated.png
+openfigura refine-texture "$TASK" --views-dir "$TASK/artifacts/model.svviews" \
+  --roi-mask "$TASK/input/face-roi.png" --tone portrait --portrait-source "$ORIGINAL"
+openfigura fullbody "$TASK" --artifact model-refined.glb --finish
+```
+
+Use a fresh task copy. If portrait alignment fails, keep that failure and
+review a separate candidate from the original generated GLB. Inspect the
+closed lids, lash remnants, cheek colour and oblique temple. A clean
+globe-versus-lid audit cannot certify those transitions.

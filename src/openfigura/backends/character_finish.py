@@ -196,8 +196,17 @@ def finish(src, dest, m, reference=None):
     info["conditioned"] = limit_strain(v, t, j, wt, poses)
     from . import character_eyes as eyes
 
+    detail = np.ones(len(data), "f") if reference else None
     anchors = eyes.locate(
-        doc, buf, v[rev], tri, data[:, 3:5], m["neck"], source=reference
+        doc,
+        buf,
+        v[rev],
+        tri,
+        data[:, 3:5],
+        m["neck"],
+        source=reference,
+        normals=data[:, 5:8],
+        detail=detail,
     )
     info["eye_mode"] = "source" if anchors else "preserve"
     eyes.sockets(v, anchors)
@@ -240,6 +249,7 @@ def finish(src, dest, m, reference=None):
     new = packed
     doc["buffers"][0]["byteLength"] = len(new)
     if anchors:
+        info["cheek_detail_vertices"] = eyes.apply_detail(doc, new, prim, detail)
         eyes.attach(doc, new, anchors, origin, height, head)
     if (
         not np.isfinite(wt).all()

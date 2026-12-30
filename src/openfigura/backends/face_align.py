@@ -59,6 +59,13 @@ def polygon_from_landmarks(landmarks, width: int, height: int, indices=FACE_OVAL
     return [(int(round(x)), int(round(y))) for x, y in out]
 
 
+def _map_window(point, window, size):
+    """Map normalized window coordinates back to the camera. Z uses image width."""
+    x, y, z = point
+    left, top, width, height = window
+    return (left + x * width) / size[0], (top + y * height) / size[1], z * width / size[0]
+
+
 def convex_hull(points):
     """Andrew's monotone chain on (x, y) pairs; returns CCW hull without repeats."""
     pts = sorted({(float(x), float(y)) for x, y in points})
@@ -118,13 +125,24 @@ class FaceAlignBackend:
         from mediapipe.tasks.python import vision
         path = model_path()
         arr = np.asarray(Image.open(image).convert('RGB'))
+        height, width = arr.shape[:2]
+        window = (0, 0, width, height)
         options = vision.FaceLandmarkerOptions(
             base_options=mpt.BaseOptions(model_asset_path=str(path)),
-            running_mode=vision.RunningMode.IMAGE, num_faces=max_faces,
+            running_mode=vision.RunningMode.IMAGE, num_faces=max(2, max_faces),
             output_face_blendshapes=True)
         landmarker = vision.FaceLandmarker.create_from_options(options)
         try:
             result = landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=arr))
+            # Standing characters can occupy only a few percent of a full
+            # image. Retry only a miss, never discard an ambiguous full view.
+            if not result.face_landmarks and height >= width:
+                side = min(width, int(height * .4))
+                if side >= 128:
+                    left = (width - side) // 2
+                    window = (left, 0, side, side)
+                    part = np.ascontiguousarray(arr[:side, left:left + side])
+                    result = landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=part))
         finally:
             landmarker.close()
         if not result.face_landmarks:
@@ -132,10 +150,11 @@ class FaceAlignBackend:
         if len(result.face_landmarks) > 1:
             raise ValueError("Ambiguous portrait, expected a single face")
         face = result.face_landmarks[0]
-        points = [(lm.x, lm.y, getattr(lm, 'z', 0.0) or 0.0) for lm in face]
+        points = [_map_window((lm.x, lm.y, getattr(lm, 'z', 0.0) or 0.0),
+                              window, (width, height)) for lm in face]
         blend = ({} if not result.face_blendshapes else
                  {b.category_name: round(float(b.score), 4) for b in result.face_blendshapes[0]})
-        return {'faces': 1, 'points': len(points), 'landmarks': points,
+        return {'faces': 1, 'points': len(points), 'landmarks': points, 'window': list(window),
                 'blendshapes': blend, 'image_size': [int(arr.shape[1]), int(arr.shape[0])]}
 
 

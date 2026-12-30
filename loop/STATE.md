@@ -267,3 +267,11 @@ game-p0-01 固定眼球、本次自动结果。compare.mp4 左旧右新，先正
 after/{young,senior}/motion.blend 可播放。原图取样、眼尾随眼睑运动、眨眼、
 双分区碰撞及 Godot 导入证据见 report.json，仍为 needs_review。小满闭眼眼窝
 边界和发梢残点、银围巾下眼睑细纹仍需改善。自动循环保持关闭。
+
+## eye-source-03
+
+上一版推送至 90d5c2b。本地新候选的四份 CLI 报告、Blender 和 Godot 证据在
+.local/runs/eye-source-03/report.json。blink.mp4 是小满、银围巾的前后对照。
+generalization.mp4 是卷发女工、灰发男士的动画，左为旧版失败后留下的 base.glb，
+右为新版。男士额外走了肖像投射，女工该步骤失败，保留原始 GLB 继续。四例
+均 needs_review。闭眼上缘、太阳穴和深肤色眼睑色差仍明显。自动化保持关闭。

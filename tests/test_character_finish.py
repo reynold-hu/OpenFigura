@@ -293,3 +293,160 @@ def test_static_lash_needs_a_raised_dark_wing():
     skin[wing] = 210
     depth[wing] = 0.1
     assert not raised_lash(skin, depth, x, y)
+
+
+def test_lower_contrast_eyebrow_bridge_does_not_define_iris(tmp_path):
+    cv = pytest.importorskip("cv2")
+    from PIL import Image
+
+    from openfigura.backends.character_eyes import source_pair
+
+    rgb = np.full((800, 600, 3), [149, 92, 62], np.uint8)
+    for x in [250, 350]:
+        cv.line(rgb, (x - 25, 105), (x + 25, 105), (87, 65, 52), 8)
+        cv.line(rgb, (x, 105), (x, 140), (87, 65, 52), 5)
+        cv.ellipse(rgb, (x, 140), (13, 14), 0, 0, 360, (35, 20, 15), -1)
+        cv.line(rgb, (x - 24, 130), (x + 24, 130), (40, 27, 20), 4)
+    path = tmp_path / "shadow.png"
+    Image.fromarray(rgb).save(path)
+    result = source_pair(path, 0.125, 0.75)
+    for eye in result:
+        assert abs(eye["source_center"][1] - 140) <= 2
+        assert eye["source_box"][1] > 120
+
+
+def test_outer_lid_shading_blends_to_cheek_normal():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import _lid, lid_curves
+
+    mask = np.zeros((30, 40), bool)
+    mask[4:8, 2:38] = True
+    mask[4:27, 10:30] = True
+    contour = lid_curves(mask, 19.5, 14.5, 18.0)
+    normal = np.array([0.28, 0, -0.96])
+    field = np.broadcast_to(normal, (321, 321, 3)).astype("f")
+    for upper in (False, True):
+        for t in (0.0, 0.5, 1.0):
+            v, n, _, _ = _lid(
+                1.53,
+                1,
+                1,
+                [185, 130, 90],
+                upper,
+                True,
+                t,
+                pixels=55,
+                contour=contour,
+                face_normals=field,
+            )
+            assert np.allclose(np.linalg.norm(n, axis=1), 1, atol=1e-5)
+            assert np.all((n[np.linalg.norm(v[:, :2], axis=1) > 1.25] @ normal) > 0.99)
+
+
+def test_cheek_detail_uses_source_and_rejects_occluded_vertices():
+    cv = pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import cheek_detail
+
+    # Eye centres in screen coordinates are (100,100) and (200,100).
+    refs = [
+        {
+            "source_center": [200, 100],
+            "source_spacing": 100.0,
+            "center": [-0.5, 0.8, -0.2],
+        },
+        {
+            "source_center": [100, 100],
+            "source_spacing": 100.0,
+            "center": [0.5, 0.8, -0.2],
+        },
+    ]
+    source = np.full((300, 300, 3), [210, 145, 100], np.uint8)
+    vertices = np.array(
+        [[0.75, 0.58, -0.2], [0.75, 0.58, 0.1], [0.75, 0.58, -0.2], [0.50, 0.80, -0.2]]
+    )
+    normal = np.array([[0, 0, -1], [0, 0, -1], [0, 0, 1], [0, 0, -1]])
+    depth = np.full((1024, 1024), -0.2)
+    assert np.all(cheek_detail(source, refs, vertices, normal, depth, 500) == 1)
+    cv.line(source, (60, 122), (90, 122), (140, 95, 65), 2)
+    value = cheek_detail(source, refs, vertices, normal, depth, 500)
+    assert 0.4 <= value[0] < 0.85
+    assert np.all(value[1:] == 1)
+
+
+def test_cheek_gain_neutral_elsewhere_and_aligned():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import apply_detail
+
+    doc = {"accessors": [], "bufferViews": []}
+    prim = {"attributes": {}}
+    data = bytearray(b"base")
+    assert apply_detail(doc, data, prim, np.ones(3)) == 0
+    assert not prim["attributes"]
+    assert apply_detail(doc, data, prim, np.array([1.0, 0.5, 1.0])) == 1
+    assert doc["bufferViews"][0]["byteOffset"] == 4
+    assert doc["accessors"][0]["normalized"]
+    assert data == b"base" + bytes([255] * 4 + [128] * 3 + [255] * 5)
+    with pytest.raises(ValueError, match="Existing body"):
+        apply_detail(doc, data, prim, np.ones(3))
+
+
+def test_low_light_socket_pair_and_ambiguity():
+    cv = pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import eye_pair
+
+    rgb = np.full((1024, 1024, 3), [120, 65, 45], np.uint8)
+    for x in [360, 660]:
+        cv.ellipse(rgb, (x, 550), (86, 66), 0, 0, 360, (30, 15, 10), -1)
+    pair = eye_pair(rgb)
+    assert np.allclose([c for c, w, h in pair], [[360, 550], [660, 550]], atol=1)
+    cv.circle(rgb, (810, 550), 55, (30, 15, 10), -1)
+    with pytest.raises(ValueError):
+        eye_pair(rgb)
+
+
+@pytest.mark.parametrize("stylized", [True, False])
+@pytest.mark.parametrize("side", [-1, 1])
+def test_recessed_temple_does_not_cut_through_globe(stylized, side):
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import _lid, lid_curves
+
+    mask = np.zeros((30, 40), bool)
+    mask[4:8, 2:38] = True
+    mask[4:27, 10:30] = True
+    contour = lid_curves(mask, 19.5, 14.5, 18.0)
+    for strength in (0.25, 0.5, 0.75, 1.0):
+        radius = 1.53 - 0.35 * strength if stylized else 1.64
+        slope = side * strength if stylized else 0
+        for t in [0, 0.5, 1]:
+            margins = []
+            for upper in [True, False]:
+                v, n, _c, f = _lid(
+                    radius,
+                    1,
+                    0.84 if stylized else 0.33,
+                    [120, 70, 49],
+                    upper,
+                    stylized,
+                    t,
+                    contour=contour,
+                    slope=slope,
+                    rim=side * strength,
+                )
+                assert np.isfinite(n).all()
+                assert np.all(np.linalg.norm(v, axis=1) >= radius)
+                assert np.all(
+                    np.linalg.norm(v[np.asarray(f)].mean(1), axis=1) >= radius
+                )
+                margins.append(v[:97])
+            if t == 1:
+                assert np.allclose(*margins)
+
+
+def test_small_narrow_socket_detection():
+    cv = pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import eye_pair
+
+    a = np.full((1024, 1024, 3), 165, np.uint8)
+    for x in [345, 655]:
+        cv.ellipse(a, (x, 548), (31, 18), 0, 0, 360, (43, 22, 12), -1)
+    assert np.allclose([c for c, w, h in eye_pair(a)], [[345, 548], [655, 548]], atol=2)

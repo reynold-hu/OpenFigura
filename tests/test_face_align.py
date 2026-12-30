@@ -274,3 +274,10 @@ def test_real_mediapipe_detects_real_face(tmp_path):
     arr = Image.open(mask)
     assert arr.size == (1344, 1792)
     assert result['model_sha256'] == caps.notes['model_sha256']
+
+
+def test_face_window_maps_back_to_full_image_without_stretch():
+    from openfigura.backends.face_align import _map_window
+
+    assert _map_window((0.5, 0.25, -0.25), (300, 0, 400, 400), (1000, 1000)) == pytest.approx((.5, .1, -.1))
+    assert _map_window((.2, .3, .1), (0, 0, 800, 900), (800, 900)) == pytest.approx((.2,.3,.1))

@@ -2923,3 +2923,61 @@ traces near the young hairline and a round lid transition remain. The elder
 has softer lower lid wrinkles than the source. The depth adjustment can
 affect hair or create internal overlaps. Globe versus socket and subframe
 contacts are outside the audit. No production topology claim.
+
+## eye-source-03 · Socket shading, measured skin detail and two new subjects
+
+Batch `.local/runs/eye-source-03/` is D. Keep the earlier eye-source-02
+batch as H and face-precision-01 as S. Use the absolute checkout paths to
+src/openfigura/backends (B), tools/body_first (T) and .venv/bin/openfigura (O).
+The prior code baseline was pushed as 90d5c2b. No golden promotion.
+Replays require fresh copies since the CLI protects output files.
+
+- Reused the two baseline tasks with the original inputs. See replay.sh,
+  verify-original.sh and original-replay.log. Both final GLBs matched the
+  earlier local candidates byte for byte after adding the new detection
+  and depth cases. Inspect blink.mp4 and reference.png. At frame 23 the
+  90th percentile of grayscale gradient magnitude over the upper and lower
+  parts of a fixed elliptical annulus in the chibi close-up fell from
+  4.92 to 2.69. Half blink at frame 22 changed from 5.10 to 3.20. See
+  board.py and young-diagnostics.json. This proxy only measures local edges.
+  Forehead shadow and a lower corner mark remain. The elder gained local
+  texture contrast on 767 vertices including the lower lid and smile folds.
+  The original smile geometry and atlas were retained by the finishing pass.
+- Two new original character images, maker.png and mentor.png, passed
+  preflight with asymmetry advisories. The elder baseline retained its
+  opaque background warning. generate.sh ran Pixal3D with Metal, 1024,
+  4096 tokens and 2048 atlas. See maker-gen.json (1172.42 seconds) and
+  mentor-gen.json (898.79 seconds). Both first runs using 90d5c2b on these
+  fresh scans failed to find an eye pair. See prepare_new.sh and *-old.json.
+  generalization.mp4 uses the corresponding rigged base.glb on the left.
+  There is no animated eyelid baseline on those two scans. The new subjects
+  were used during development, so the results are regression examples.
+- The whole-image landmark attempt missed mentor. A bounded upper crop
+  recovered the face and kept the original camera coordinate system.
+  See land.sh, portrait.sh, mentor-roi-landmarks.json and mentor-portrait.json
+  (ECC 0.99974). Mentor used model-refined.glb for the final fullbody run.
+  Its comparison includes a separate portrait treatment. Maker portrait
+  failed with Ambiguous eye contour in maker-portrait.log. The final maker
+  fullbody input is the original generated model.glb. No forced run.
+  Wearable-looking lid boundaries on maker and visible temple transitions
+  on mentor remain unresolved. The alternate roughness probes mat1 and
+  mat2 changed the glint without removing the outline. No such override
+  is included. The wider globe experiment v3 exposed sclera and was rejected.
+- Commands for the new characters were `bash "$D/revalidate.sh" NAME`
+  followed by finalclips.sh and newboard.sh. Baseline rendering used
+  check-render.sh and compare.py baseline. Same-camera Cycles images
+  at 18 selected times in frames 0–41 were held across the gaps and
+  replayed at normal and half speed. Separate oblique frame 72 and
+  closed raise frame 98 are in each after/ folder. Both 960-square H.264
+  clips decoded via ffmpeg -v error -i FILE -f null -. The four .blend
+  files each carry the entire walk, squat, raise clip.
+- `.venv/bin/python "$D/validate.py" young senior maker mentor` verified
+  the four task inputs, original references, motion, audit and worker
+  digests, base body tracks and embedded atlas buffers. See report.json.
+  All four have 121 audit samples, no reported intersections for either
+  body labelling or globe/lid tests, zero doubled edges and no reported
+  open, overused or collapsed body edges. Godot saw nine closed frames
+  per clip. Khronos validation had zero errors or warnings. This excludes
+  lid/skin and socket interior contact, subframes and untested region pairs.
+  `.venv/bin/python -m pytest -q tests` gave 793 passes in tests.log.
+  All four remain needs_review with visual approval pending.
