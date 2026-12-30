@@ -11,6 +11,39 @@ from pathlib import Path
 from openfigura.core.task import Task, sha256_file
 
 
+def eye_reference(task, model_digest):
+    """Only reuse a source bound to this model by the task's own ledger."""
+    inputs = {}
+    for entry in task.entries:
+        if entry.get("step") == "input":
+            inputs[entry["sha256"]] = (entry["file"], entry["sha256"])
+            continue
+        if entry.get("status") != "pass":
+            continue
+        if entry["step"] == "preprocess" and entry.get("input_sha256") in inputs:
+            inputs[entry["output_sha256"]] = inputs[entry["input_sha256"]]
+        if entry.get("output_sha256") != model_digest:
+            continue
+        if entry["step"] == "refine_texture" and entry.get("tone") == "portrait":
+            name, digest = entry.get("portrait_source"), entry.get("portrait_sha256")
+        elif entry["step"] in ("generate", "verified_generation_cache"):
+            name, digest = inputs.get(entry.get("input_sha256"), (None, None))
+        else:
+            continue
+        if not name or not digest:
+            continue
+        path = task.root / name
+        if (
+            path.is_symlink()
+            or not path.resolve().is_relative_to(task.root.resolve() / "input")
+            or not path.is_file()
+            or sha256_file(path) != digest
+        ):
+            raise ValueError("Original eye reference changed or missing")
+        return path
+    return None
+
+
 def fullbody(
     task: Task,
     artifact: str = "model.glb",
@@ -56,6 +89,9 @@ def fullbody(
         if not blender:
             raise FileNotFoundError("Blender not on PATH")
         result["solver_sha256"] = sha256_file(Path(solver.__file__))
+        reference = eye_reference(task, result["source_sha256"]) if finish else None
+        if reference:
+            result["eye_reference_sha256"] = sha256_file(reference)
         baseline = out / ("base.glb" if finish else "motion.glb")
         result["binding"] = solver.run(src, baseline, profile)
         if finish:
@@ -71,8 +107,10 @@ def fullbody(
                 for mod in (character_finish, skin_limits, character_eyes)
             }
             result["finish"] = character_finish.finish(
-                baseline, out / "motion.glb", result["binding"]["profile"]
+                baseline, out / "motion.glb", result["binding"]["profile"], reference
             )
+            if reference and sha256_file(reference) != result["eye_reference_sha256"]:
+                raise ValueError("Eye reference changed during finishing")
             result["labels_sha256"] = sha256_file(out / "labels.npz")
         (out / "profile.json").write_text(json.dumps(result["binding"], indent=2))
         result["motion_sha256"] = sha256_file(out / "motion.glb")
@@ -101,7 +139,12 @@ def fullbody(
         result["audit_sha256"] = sha256_file(out / "audit.json")
         result["audit"] = check
         topology = result.get("finish", result["binding"])["topology"]
-        result["reasons"] = rejection_reasons(check, topology, finish=finish)
+        result["reasons"] = rejection_reasons(
+            check,
+            topology,
+            finish=finish,
+            eyes=bool(result.get("finish", {}).get("eyes")),
+        )
         result["status"] = "rejected" if result["reasons"] else "needs_review"
     except (
         ImportError,
@@ -120,7 +163,7 @@ def fullbody(
 
 
 def rejection_reasons(
-    audit: dict, topology: dict, *, finish: bool = False
+    audit: dict, topology: dict, *, finish: bool = False, eyes: bool = True
 ) -> list[str]:
     if audit["samples"] != 121 or audit["pairs"] != 11:
         raise ValueError("Incomplete fullbody audit")
@@ -139,6 +182,8 @@ def rejection_reasons(
             ("eye_collision_frames", "eye_intersections"),
             ("baseline_collision_frames", "baseline_intersections"),
         ):
+            if key == "eye_collision_frames" and not eyes and audit.get(key) is None:
+                continue
             if (
                 type(audit.get(key)) is not int
                 or not 0 <= audit[key] <= audit["samples"]

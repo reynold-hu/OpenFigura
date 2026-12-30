@@ -252,3 +252,18 @@ squat.mp4、budget.png 和 report.json。眼部仍为贴图。全身动画的首
 body.mp4 左旧右新。两种分区的身体检查及眼球眼睑逐帧检查均通过，仍待美术
 认可。不要使用旧 review-young。下一步检查肩腋、袖内、眼窝、上下眼睑之间
 及帧间接触，补服装独立运动、补面法线、四边面环线及游戏 LOD。
+
+## eye-source-01
+
+上一轮眼球使用固定色板和双高光，用户指出不像原图。已改为按任务原图取样。
+对照图 source-before-after.png，动画 blink.mp4，最终模型 after/{young,senior}。
+无可追溯来源则保留原眼，不生成眼球或眨眼，检测显示 null。双角色及无参考对照
+见 report.json。眼尾、眼窝过渡、闭眼线和表情仍需美术复核。
+
+## eye-source-02
+
+手动验证批次 .local/runs/eye-source-02/。reference-first-current.png 从左到右为原图、
+game-p0-01 固定眼球、本次自动结果。compare.mp4 左旧右新，先正常速度再半速。
+after/{young,senior}/motion.blend 可播放。原图取样、眼尾随眼睑运动、眨眼、
+双分区碰撞及 Godot 导入证据见 report.json，仍为 needs_review。小满闭眼眼窝
+边界和发梢残点、银围巾下眼睑细纹仍需改善。自动循环保持关闭。

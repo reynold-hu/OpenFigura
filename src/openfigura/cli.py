@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("task")
     p.add_argument("--artifact", default="model.glb")
     p.add_argument("--profile", choices=("humanoid", "armor"), default="humanoid")
-    p.add_argument("--finish", action="store_true", help="Experimental manifold repair, skin limits and blinking eyes on a copy")
+    p.add_argument("--finish", action="store_true", help="Repair mesh and skin on a copy. Animate eyes only with a linked source image")
     p.set_defaults(func=lambda a: _print(engine.fullbody(Task.open(Path(a.task)), a.artifact, a.profile, finish=a.finish)))
     p = sub.add_parser("cloth-repair", help="Bake and audit garment corrections on a copy of a .blend")
     p.add_argument("task")

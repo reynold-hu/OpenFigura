@@ -183,7 +183,7 @@ def condition(v, t, w, m):
     return j, wt
 
 
-def finish(src, dest, m):
+def finish(src, dest, m, reference=None):
     doc, buf = fb.load(src)
     prim = doc["meshes"][0]["primitives"][0]
     xyz, uv, normals, w, f = streams(doc, buf, prim)
@@ -196,7 +196,10 @@ def finish(src, dest, m):
     info["conditioned"] = limit_strain(v, t, j, wt, poses)
     from . import character_eyes as eyes
 
-    anchors = eyes.locate(doc, buf, v[rev], tri, data[:, 3:5], m["neck"])
+    anchors = eyes.locate(
+        doc, buf, v[rev], tri, data[:, 3:5], m["neck"], source=reference
+    )
+    info["eye_mode"] = "source" if anchors else "preserve"
     eyes.sockets(v, anchors)
     info["eyes"] = anchors
     data[:, :3] = v[rev] * height + origin
@@ -236,7 +239,8 @@ def finish(src, dest, m):
         packed.extend(bytes(-len(packed) % 4))
     new = packed
     doc["buffers"][0]["byteLength"] = len(new)
-    eyes.attach(doc, new, anchors, origin, height, head)
+    if anchors:
+        eyes.attach(doc, new, anchors, origin, height, head)
     if (
         not np.isfinite(wt).all()
         or not np.allclose(wt.sum(1), 1, atol=1e-5)

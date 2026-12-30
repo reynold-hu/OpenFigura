@@ -165,12 +165,30 @@ bound `base.glb` next to `motion.glb`. Keep both files. The existing
 - Connected shoe components guide left and right leg influences. A bounded
   solver adjusts the four largest joint influences against the supplied
   motion. The original body keyframes remain intact. Re-audit other clips.
-- The UV rasterizer and OpenCV find dark contours in an orthographic head
-  view. Ambiguous pairs fail. Each eye is a separate rotating mesh under
-  Head. Upper and lower lid strips have HalfBlink and Blink morphs. Iris
-  shading and highlights are procedural. The eye sockets are recessed. The
-  original texture stays embedded. This can change expression and leave
-  visible rims. Head angle, eye colour, bangs or glasses can defeat the fit.
+- The task ledger must link the selected GLB to its original input or
+  verified portrait refinement. The tool checks both file hashes. Keep the
+  original task folder when moving between machines. An isolated GLB takes
+  the body-only path. Check `finish.eye_mode` before requesting an eye review.
+- In `source` mode the UV rasterizer finds the socket location on the mesh.
+  OpenCV measures the two dark contours independently in the full-length
+  source image. The visible globe uses the original iris samples and glints.
+  Each upper lid follows the measured stroke across 97 columns, including
+  its asymmetric tips. The stroke narrows during the blink. The lower lid
+  and closing curve are estimated. The globe material uses the optional
+  KHR_materials_specular extension to suppress a second reflection over
+  the sampled glint. Check the target renderer with the intended lighting.
+  When a stylized eye has a broad dark extension near the iris depth and
+  the cheek recedes behind it, the socket pass also recesses that region.
+  Inspect `finish.eyes[].raised_lash` for each side. This local heuristic
+  can affect nearby hair or leave fragments of the original lash visible.
+  Occluded sclera is estimated from lateral samples. The eye socket depth,
+  closure and gaze animation remain approximations. Narrow profiles, coloured
+  backgrounds, occlusion or weak contrast can cause rejection. Review the
+  original beside the rendered frontal and oblique views. See
+  `eye_reference_sha256` and `finish.eyes[].source_box` (x, y, width, height).
+- In `preserve` mode no socket edits, new eyes or gaze tracks are added.
+  `eye_collision_frames` is null. Run the ordinary fullbody preview scripts
+  for this mode. A missing or altered file in a linked task fails the run.
 - Check `finish.topology` on the skinned body. The lids intentionally have
   free margins. This pass preserves a dense triangle surface. It supplies
   neither production quad loops nor an independent cloth or oral rig.
@@ -180,7 +198,7 @@ bound `base.glb` next to `motion.glb`. Keep both files. The existing
   It does not cover adjacent body regions, eye versus socket, within-garment
   self-intersection or subframes. A clean result remains `needs_review`.
 
-Use a new review directory. The script saves the standalone candidate,
+For `source` mode use a new review directory. The script saves the standalone candidate,
 then imports the baseline for paired render frames, baseline on the left.
 
 ```sh

@@ -111,6 +111,7 @@ def eye_test(scene):
     return counts
 
 
+has_eyes = any(obj.name.startswith(("Eye.","UpperLid.","LowerLid.")) for obj in scene.objects)
 rows=[]
 for frame in range(121):
     scene.frame_set(frame)
@@ -130,7 +131,7 @@ for frame in range(121):
         floor=float((v[:,2].min()-rest[:,2].min())/height)))
     if frozen:
         rows[-1]['baseline_contacts']=fixed_counts
-        rows[-1]['eye_contacts']=eye_test(scene)
+        rows[-1]['eye_contacts']=eye_test(scene) if has_eyes else {}
     if frame%10==0:print(frame,counts,rows[-1]['doubled_edges'],flush=True)
 summary=dict(samples=len(rows),pairs=len(pairs),triangles={k:len(v) for k,v in faces.items()},
     tested_triangles=sum(map(len,faces.values())),total_triangles=len(tri),
@@ -140,7 +141,7 @@ summary=dict(samples=len(rows),pairs=len(pairs),triangles={k:len(v) for k,v in f
     rest=rows[0]['peak_motion'],loop=rows[-1]['peak_motion'])
 if frozen:
     summary['baseline_collision_frames']=sum(any(row['baseline_contacts'].values()) for row in rows[:-1])
-    summary['eye_collision_frames']=sum(any(row['eye_contacts'].values()) for row in rows)
+    summary['eye_collision_frames']=sum(any(row['eye_contacts'].values()) for row in rows) if has_eyes else None
     summary['baseline_triangles']={k:len(v) for k,v in frozen.items()}
 (out/'audit.json').write_text(json.dumps(dict(summary=summary,frames=rows),indent=2))
 if max(summary['rest'],summary['loop'])>1e-5:raise ValueError('Rest mismatch')

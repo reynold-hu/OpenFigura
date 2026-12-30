@@ -116,5 +116,10 @@ For a standing human with two visible dark eyes, the optional character extra
 supports `figura_fullbody(finish=true, profile="humanoid")`. Keep base.glb,
 motion.glb and audit.json. Compare `binding.topology` against `finish.topology`.
 Report current and frozen-label contacts, eye contacts and peak doubled edges.
-Look at the blink, gaze, wrist clearance, soles and hem in Blender. The
-procedural eyes may change expression. Review every exported LOD separately.
+Check `finish.eye_mode`. In `source` mode show the exact original beside the
+frontal and oblique renders. Check a half blink and full closure for
+stationary lashes, exposed sclera and lid seams. If a side reports
+`raised_lash`, inspect the temple and hair on that side as well. In
+`preserve` mode the tool keeps the existing eyes and skips eye animation.
+Never substitute a similarly named reference. Do not call null eye checks a pass.
+Inspect wrist clearance, soles and hem in Blender. Review every LOD separately.

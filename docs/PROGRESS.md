@@ -2840,3 +2840,86 @@ time samples at 8 Hz, encoded at 24 fps over 5 seconds). Left base, right
 finished. Same scene with objects horizontally separated. Human approval
 pending. `.venv/bin/python -m pytest -q tests` returned 774 passed in
 all-final.log using the optional character dependencies.
+
+## eye-source-01 · Original eye appearance
+
+Correction to game-p0-01. The prior globe was painted with a fixed brown
+palette and two hard-coded highlights. The original image was never sampled
+by that globe. Its mechanical checks did not demonstrate fidelity.
+
+Local batch `.local/runs/eye-source-01/`. Replay via run.sh on copies of
+the existing chibi-replay-01/fresh and face-precision-01/senior task inputs,
+ledgers and static models. No new generation. The Q character is linked to
+input-front.png (b0c0486f…), not the tall golden case named xiaoman-front.
+The elder is linked to the portrait refinement input (ac8de223…). The
+preflight warning on the opaque elder image was retained. Only local eye
+samples were used from that image. Reference contours and coordinates are in
+young-result.json and senior-result.json. Existing OpenCV and photo-paint
+APIs locate the two regions, separate iris samples from lashes and project
+source colours onto the visible globe. No new upstream files or weights.
+
+Use movie.sh, close.py and sheets.py to reproduce before/after Blender
+renders. source-before-after.png columns show the original crop, game-p0-01
+and new render. blink.mp4 compares old to new using 18 rendered time samples
+in a 42-frame interval at half speed. Frame 72 is a separate oblique review.
+verify.py checked output hashes, original body animation and atlas buffers,
+the validator reports and Godot logs. Both runs had zero detected contacts
+in both body partitions and four eye pairs across the sampled clip, zero
+peak doubled edges and nine fully closed frames observed by Godot. Bare
+control via openfigura fullbody bare --finish preserved the embedded eyes
+without extra nodes or lid animation. Eye contacts are null there. See
+report.json. 780 tests passed with .venv/bin/python -m pytest -q tests
+in tests.log. Visual approval remains pending. Eye contours, inferred
+sclera, lid closure and skin transition remain approximate. Colour, depth,
+expression and the rest of the face have no validated identity guarantee.
+
+## eye-source-02 · Moving the sampled lash with the upper lid
+
+Local evidence in `.local/runs/eye-source-02/`. Reused the two static
+models, provenance and original inputs from the same tasks as eye-source-01.
+No generation or manual retouch. Both preflights passed, with the opaque
+background warning retained for the elder. Run `bash "$H/run.sh"` on fresh
+copies via the two CLI invocations in that script. H is the batch directory,
+R the runs root, O the installed openfigura CLI, S face-precision-01,
+G game-p0-01, F eye-source-01, T tools/body_first and B src/openfigura/backends.
+Use absolute paths. Preserve the existing evidence and ledgers.
+
+The early angled pilot exposed a strip of globe beyond the outer lid
+(parts.png). The closed-eye material isolation in closed.png showed the
+stationary triangle on the original mesh. V6 still had a detached dark
+fragment. The final socket pass checks dark coverage, depth and lateral
+span before recessing a raised wing. Both young eyes triggered this rule,
+neither elder eye did. The lid surface now follows each source stroke
+across 97 samples. Suppressing the extra reflection on the globe preserves
+the sampled iris shading under this renderer. Results are lighting dependent.
+
+Run movie.sh and sheets.py with before/ copied from eye-source-01/after.
+The intermediate comparison is source-before-after.png and blink.mp4.
+Run compare.sh and fullclip.sh for the original fixed eye baseline from
+game-p0-01. The latter reuses 18 prior same-camera time samples per case
+and version and renders the 24 missing frames with fill.py. compare.mp4
+shows the first 42 frames at 24 fps and repeats at half speed. Reviewed
+reference-first-current.png, first-current-23.png and first-current-72.png.
+`ffmpeg -v error -i "$H/compare.mp4" -f null -` decoded successfully.
+
+Run measure.py and verify.py with .venv/bin/python. appearance.json compares
+the open frontal eye neighbourhood over a rectangle 0.52 times the eye
+spacing wide and one original dark contour high, centred per eye using
+the original reference centres and render camera. Mean absolute RGB channel
+error averaged across eyes in 8-bit units for fixed, eye-source-01 and
+eye-source-02 respectively was 44.64, 35.72, 29.02 for young and 47.05,
+35.92, 26.95 for senior. This diagnostic includes eyelid skin, lighting and
+registration error. It cannot measure expression or identity.
+
+report.json checks the linked image, tool and GLB hashes, unchanged atlas
+and body animation buffers against the run's base, plus both Blender audits.
+121 integer samples per clip. Zero reported contact frames for both body
+partitions and the globe/lid tests. Zero doubled edges and zero reported
+open, overused or collapsed body edges. Godot recorded nine fully closed
+frames per character. glTF validator reported zero errors and warnings,
+with four unused accessor notices on senior. `.venv/bin/python -m pytest -q
+tests` gave 782 passes in tests.log. Visual approval pending. Small dark
+traces near the young hairline and a round lid transition remain. The elder
+has softer lower lid wrinkles than the source. The depth adjustment can
+affect hair or create internal overlaps. Globe versus socket and subframe
+contacts are outside the audit. No production topology claim.

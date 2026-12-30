@@ -36,7 +36,7 @@ def build():
         return engine.material_probe(Task.open(Path(task_root)), artifact, vision, facing)
 
     @app.tool(description="Experimental full-body skin and motion for an upright Pixal GLB. "
-              "Use profile armor for armored bipeds or humanoid for people. Use finish=true on humans for topology repair, skin limits and blinking eyes. Returns sampled collision and stretch diagnostics.")
+              "Use profile armor for armored bipeds or humanoid for people. Use finish=true on humans for topology repair and skin limits. Blinking eyes require a linked original image. Inspect finish.eye_mode. Returns sampled collision and stretch diagnostics.")
     def figura_fullbody(task_root: str, artifact: str = "model.glb", profile: str = "humanoid", finish: bool = False) -> dict:
         return engine.fullbody(Task.open(Path(task_root)), artifact, profile, finish=finish)
 

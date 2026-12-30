@@ -43,26 +43,45 @@ def test_no_eyes_no_guess():
 
 def test_closed_lid_margins_follow_same_globe():
     pytest.importorskip("cv2")
-    from openfigura.backends.character_eyes import _globe, _lid
+    from openfigura.backends.character_eyes import _globe, _lid, lid_curves
     from openfigura.backends.character_finish import defects
 
     for stylized in (False, True):
-        radius = 1.92 if stylized else 1.64
+        mask = np.zeros((30, 40), bool)
+        mask[4:8, 2:38] = True
+        mask[4:27, 10:30] = True
+        contour = lid_curves(mask, 19.5, 14.5, 18.0)
+        radius = 1.53 if stylized else 1.64
         h = 1.046 if stylized else 0.345
-        globe, _n, _, faces = _globe(radius, 0.48, stylized)
+        globe, _n, _, faces = _globe(
+            radius, 0.48, np.full((51, 51, 3), 20, dtype=np.uint8)
+        )
         assert not any(defects(np.array(faces)).values())
         assert np.allclose(np.linalg.norm(globe, axis=1), radius)
         for closure in (0, 0.5, 1):
-            top, bottom = [
-                _lid(radius, 1, h, [200, 158, 124], upper, stylized, closure)[0][:65]
+            strips = [
+                _lid(
+                    radius,
+                    1,
+                    h,
+                    [200, 158, 124],
+                    upper,
+                    stylized,
+                    closure,
+                    contour=contour,
+                )
                 for upper in (True, False)
             ]
-            assert np.all(np.linalg.norm(top, axis=1) >= radius)
-            assert np.all(np.linalg.norm(bottom, axis=1) >= radius)
+            for xyz, _, _, tri in strips:
+                assert np.all(np.linalg.norm(xyz, axis=1) >= radius)
+                centers = xyz[np.asarray(tri)].mean(axis=1)
+                assert np.all(np.linalg.norm(centers, axis=1) >= radius)
+            top, bottom = [strip[0][: contour.shape[1]] for strip in strips]
+            assert np.all(top[:, 1] >= bottom[:, 1])
             if closure == 1:
                 assert np.allclose(top, bottom)
             else:
-                assert top[32, 1] > bottom[32, 1]
+                assert top[48, 1] > bottom[48, 1]
 
 
 def test_strain_limits_preserve_normalized_weights():
@@ -125,3 +144,152 @@ def test_orbit_preserves_depth_layers():
     )
     assert points[1, 2] > points[0, 2] + 0.00001
     assert points[2, 2] == -0.1
+
+
+def test_eye_reference_must_match_staged_asset(tmp_path):
+    from openfigura.core.ops.fullbody import eye_reference
+    from openfigura.core.task import Task
+
+    task = Task.create(tmp_path, "face")
+    original = tmp_path / "source.png"
+    original.write_bytes(b"artwork")
+    assert eye_reference(task, "model") is None
+    digest = task.stage_input(original)
+    assert eye_reference(task, "model") is None
+    task.record(
+        "generate", {"input_sha256": digest, "output_sha256": "model", "status": "pass"}
+    )
+    assert eye_reference(task, "model").read_bytes() == b"artwork"
+    assert eye_reference(task, "other") is None
+    (task.root / "input" / original.name).write_bytes(b"other artwork")
+    with pytest.raises(ValueError, match="changed"):
+        eye_reference(task, "model")
+
+
+def test_iris_pixels_are_transferred_without_invented_glints():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import _globe
+
+    patch = np.full((51, 51, 3), [18, 62, 95], dtype=np.uint8)
+    _, _, color, _ = _globe(1.92, 1, patch)
+    assert np.allclose(color, (np.array([18, 62, 95]) / 255.0) ** 2.2)
+    patch[23:28, 23:28] = [120, 148, 185]
+    _, _, changed, _ = _globe(1.92, 1, patch)
+    assert np.allclose(changed[-2], (np.array([120, 148, 185]) / 255.0) ** 2.2)
+    assert changed.max() <= (185 / 255.0) ** 2.2 + 1e-6
+
+
+def test_no_reference_keeps_socket_and_original_eye():
+    pytest.importorskip("cv2")
+    from openfigura.backends import character_eyes as eyes
+
+    assert eyes.locate(None, None, None, None, None, None, source=None) == []
+
+
+def test_no_eye_audit_does_not_report_a_free_pass_for_moving_eyes():
+    from openfigura.core.ops.fullbody import rejection_reasons
+
+    audit = {
+        "samples": 121,
+        "pairs": 11,
+        "collision_frames": 0,
+        "baseline_collision_frames": 0,
+        "eye_collision_frames": None,
+        "peak_doubled_edges": 0,
+    }
+    topology = {"open_edges": 0, "overused_edges": 0, "collapsed_edges": 0}
+    assert rejection_reasons(audit, topology, finish=True, eyes=False) == []
+    with pytest.raises(ValueError, match="Incomplete"):
+        rejection_reasons(audit, topology, finish=True, eyes=True)
+
+
+def test_original_portrait_is_chosen_by_output_digest(tmp_path):
+    from openfigura.core.ops.fullbody import eye_reference
+    from openfigura.core.task import Task, sha256_file
+
+    task = Task.create(tmp_path, "portrait")
+    src = task.root / "input" / "portrait.png"
+    src.write_bytes(b"portrait")
+    task.record(
+        "refine_texture",
+        {
+            "tone": "portrait",
+            "portrait_source": "input/portrait.png",
+            "portrait_sha256": sha256_file(src),
+            "output_sha256": "refined",
+            "status": "pass",
+        },
+    )
+    assert eye_reference(task, "refined") == src
+    assert eye_reference(task, "different") is None
+
+
+def test_source_pair_is_not_mirrored(tmp_path):
+    cv = pytest.importorskip("cv2")
+    from PIL import Image
+
+    from openfigura.backends.character_eyes import source_pair
+
+    rgb = np.full((800, 600, 3), 170, np.uint8)
+    for x, c in [(250, (20, 30, 60)), (350, (72, 35, 10))]:
+        cv.ellipse(rgb, (x, 140), (12, 14), 0, 0, 360, c, -1)
+        cv.line(rgb, (x - 20, 133), (x + 20, 133), c, 3)
+    path = tmp_path / "eyes.png"
+    Image.fromarray(rgb).save(path)
+    right, left = source_pair(path, 0.125, 0.75)
+    assert right["source_center"][0] == 350 and left["source_center"][0] == 250
+    for item, expected in [(right, [72, 35, 10]), (left, [20, 30, 60])]:
+        center = len(item["patch"]) // 2
+        assert list(item["patch"][center, center]) == expected
+    rgb[:] = 180
+    Image.fromarray(rgb).save(path)
+    with pytest.raises(ValueError, match="Uncertain"):
+        source_pair(path, 0.125, 0.75)
+
+
+def test_asymmetric_lash_keeps_outer_corner_through_blink():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import lid_curves
+
+    # The iris centre is offset toward the nose. The outer lash extends
+    # past the white region and bends upward.
+    mask = np.zeros((24, 36), bool)
+    mask[6:10, :12] = True
+    mask[2:8, 12:31] = True
+    mask[6:22, 15:31] = True
+    mask[7:12, 31:] = True
+    curves = lid_curves(mask, 22.0, 11.0, 14.0)
+    upper, lower, shut, thickness = curves
+    assert np.all(upper >= lower)
+    # The tips move together beyond the aperture. Only the central seam
+    # must remain inside the open eye; it should not hook at either end.
+    inner = np.abs(np.linspace(-1.9, 1.9, len(upper))) < 0.5
+    assert np.all(((lower <= shut) & (shut <= upper))[inner])
+    assert np.allclose(upper[[0, -1]], lower[[0, -1]])
+    assert np.max(np.abs(np.diff(shut, 2))) < 0.01
+    assert np.any(thickness[np.linspace(-1.9, 1.9, len(upper)) > 1.15] > 0)
+    assert np.all(thickness[np.linspace(-1.9, 1.9, len(upper)) < -1.15] == 0)
+    mirrored = lid_curves(mask[:, ::-1], 13.0, 11.0, 14.0)
+    assert np.allclose(curves, mirrored[:, ::-1], atol=1e-6)
+
+
+def test_static_lash_needs_a_raised_dark_wing():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import raised_lash
+
+    yy, xx = np.indices((240, 240))
+    x = (xx - 120) / 40
+    y = (120 - yy) / 40
+    skin = np.full((240, 240, 3), 180, "u1")
+    depth = np.full(x.shape, 1.2)
+    wing = (x > 1.1) & (x < 2) & (y > 0.34) & (y < 0.72)
+    skin[wing] = 10
+    assert not raised_lash(skin, depth, x, y)
+    depth[wing] = 0.1
+    assert raised_lash(skin, depth, x, y)
+    assert not raised_lash(skin, depth, -x, y)
+    depth[wing] = -0.9
+    assert not raised_lash(skin, depth, x, y)
+    skin[wing] = 210
+    depth[wing] = 0.1
+    assert not raised_lash(skin, depth, x, y)
