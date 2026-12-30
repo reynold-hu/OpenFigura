@@ -49,3 +49,13 @@ Sim3DR保留源码，尚未编译。详见`third_party/faceverse-v4/SOURCE.json`
 OpenFigura 负责筛选有效样本、转换坐标和限制作用区域。复用现有
 `photo_paint.rasterize` 与 `sample_rgb` 读取可见面和 UV 颜色。
 没有新增源码搬运、删减、二进制分发或运行上游安装脚本。
+
+## eye-source-06 眼周深度
+
+延用上一批的本地 SciPy 检出和现有 photo_paint 光栅化实现。运行时用
+SciPy 的 gaussian_filter 平滑有效深度，用 OpenCV remap 采样。原有
+skin_limits 投影器的变量是骨骼权重，无法限制闭眼形变目标的三角面方向。
+新代码沿用逐约束投影的做法，将变量限制在深度轴，利用三角面叉积对这
+一轴位移的线性关系，限制有向面积与边长变化。libigl 的边界参数化需要
+明确的对应环，当前扫描网格没有这种对应关系。本批未迁入新第三方源码、
+模型或权重。没有将两层表面标记为焊接完成。

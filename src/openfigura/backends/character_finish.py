@@ -213,13 +213,14 @@ def finish(src, dest, m, reference=None):
     info["eye_mode"] = "source" if anchors else "preserve"
     eyes.sockets(v, anchors)
     info["eyes"] = anchors
-    data[:, :3] = v[rev] * height + origin
     n = data[:, 5:8]
     eyes.blend_socket_normals(v[rev], n, anchors)
     if any(eye["stylized"] for eye in anchors):
         from . import socket_shading
 
         socket_shading.prepare(v[rev], tri, data[:, 3:5], n, texture, anchors)
+        eyes.ease_sockets(v, t, anchors)
+    data[:, :3] = v[rev] * height + origin
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     j[wt == 0] = 0
     attrs = prim["attributes"]

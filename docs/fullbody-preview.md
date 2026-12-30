@@ -315,3 +315,33 @@ blender -b --factory-startup --disable-autoexec "$OUT/motion.blend" \
 This writes `light-23.png` and `light-72.png` in a fresh directory.
 Keep the lighting, pose and camera matched between candidates. The light
 moves between the two test poses. The saved Blender file stays unchanged.
+
+### Review depth and eye exposure
+
+When a stylized eye has support for the shared skin fit, the finishing
+pass also samples the frontmost scan and closed lid surfaces. It reduces
+the depth step near their intersection. The opening is protected using
+the measured upper and lower margins. Displacements are restricted to the
+depth axis. The first lid row and the outer anchored rows stay fixed.
+Triangle projection limits apply to the scan and to the three lid states.
+
+Inspect `finish.eyes[].depth_eased`. True means the matched adjustment was
+applied. False indicates no usable displacement or an unsafe candidate.
+An absent field means this path was skipped. These surfaces remain
+separate, and hard shadows can still reveal the join. Check the saved
+model under soft light and a grazing key.
+
+To check aperture loss, compare two source-mode motion exports from the
+same character in a checkout with the character extra installed.
+
+```sh
+python tools/body_first/eye_visibility.py "$OLD/motion.glb" "$NEW/motion.glb"
+```
+
+This read-only diagnostic uses the existing rasterizer. For both eyes it
+counts exposed globe pixels with the open, half-blink and closed lid
+targets at three view angles and four gaze angles. A low open ratio can
+reveal a socket that hides the iris. Check the per-view counts as well.
+Identical counts do not guarantee identical appearance. The check assumes
+the OpenFigura translation-only bind hierarchy and separate lid meshes.
+It does not evaluate animation between targets, body morphs or materials.

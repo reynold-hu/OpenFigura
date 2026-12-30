@@ -99,6 +99,7 @@ def fullbody(
                 character_eyes,
                 character_finish,
                 skin_limits,
+                socket_depth,
                 socket_shading,
             )
 
@@ -109,6 +110,7 @@ def fullbody(
                     character_finish,
                     skin_limits,
                     character_eyes,
+                    socket_depth,
                     socket_shading,
                 )
             }

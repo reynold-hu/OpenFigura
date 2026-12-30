@@ -920,6 +920,67 @@ def _lid(
     )
 
 
+def _lid_pair(eye, radius):
+    width = eye["half_width"]
+    h = eye["half_height"]
+    stylized = eye["stylized"]
+    surround = eye["surround"]
+    face_normals = eye.pop("face_normals")
+    contour, lash = eye.pop("contour"), eye.pop("lash")
+    lids = []
+    for upper in (True, False):
+        shapes = [
+            _lid(
+                radius,
+                width,
+                h,
+                eye["skin"],
+                upper,
+                stylized,
+                t,
+                surround,
+                eye["pixels"],
+                contour,
+                lash,
+                face_normals,
+                temple_slope(eye),
+                np.sign(eye["center"][0]) * eye.get("recess", 0),
+            )
+            for t in (0, 0.5, 1)
+        ]
+        shapes = stabilize_lids(shapes, eye, upper, contour)
+        if eye.get("_field") is not None:
+            shapes = socket_shading.shade_lids(shapes, eye, upper, eye["_field"])
+        lids.append(shapes)
+    return lids
+
+
+def _sphere(eye):
+    width = eye["half_width"]
+    weight = abs(temple_slope(eye))
+    radius = width * (1.53 - 0.35 * weight if eye["stylized"] else 1.64)
+    center = np.asarray(eye["center"]) + [
+        0,
+        0,
+        radius + width * (0.095 * weight - 0.025),
+    ]
+    return radius, center
+
+
+def ease_sockets(vertices, triangles, eyes):
+    from . import socket_depth
+
+    for eye in eyes:
+        if "_depth" not in eye:
+            continue
+        radius, center = _sphere(eye)
+        lids = _lid_pair(eye, radius)
+        eye["_lids"] = lids
+        eye["depth_eased"] = socket_depth.ease(
+            vertices, triangles, eye, lids, radius, center
+        )
+
+
 def attach(doc, buf, eyes, origin, height, head):
     def add(arr, kind, component=5126, bounds=False, target=None):
         arr = np.ascontiguousarray(arr, "<f4" if component == 5126 else "<u4")
@@ -1008,18 +1069,33 @@ def attach(doc, buf, eyes, origin, height, head):
             {"input": times, "output": add(values, kind), "interpolation": "LINEAR"}
         )
 
+    frames = [
+        0,
+        21,
+        22,
+        23,
+        25,
+        27,
+        29,
+        61,
+        62,
+        63,
+        65,
+        67,
+        69,
+        96,
+        97,
+        98,
+        100,
+        102,
+        104,
+        120,
+    ]
+    values = np.array([0] + [0, 1, 2, 2, 1, 0] * 3 + [0])
     for eye, side in zip(eyes, ["L", "R"]):
         width = eye["half_width"]
-        h = eye["half_height"]
-        stylized = eye["stylized"]
-        weight = abs(temple_slope(eye))
         cap = max(eye["source_box"][2:]) * 0.5 / eye["source_half_width"]
-        radius = width * (1.53 - 0.35 * weight if stylized else 1.64)
-        center = np.asarray(eye["center"]) + [
-            0,
-            0,
-            radius + width * (0.095 * weight - 0.025),
-        ]
+        radius, center = _sphere(eye)
         ball = part(
             "Eye." + side,
             center,
@@ -1038,61 +1114,16 @@ def attach(doc, buf, eyes, origin, height, head):
             Rotation.from_euler("y", np.array(angles)[:, None], degrees=True).as_quat(),
             "VEC4",
         )
-        surround = eye["surround"]
-        face_normals = eye.pop("face_normals")
-        contour, lash = eye.pop("contour"), eye.pop("lash")
-        for upper in (True, False):
-            shapes = [
-                _lid(
-                    radius,
-                    width,
-                    h,
-                    eye["skin"],
-                    upper,
-                    stylized,
-                    t,
-                    surround,
-                    eye["pixels"],
-                    contour,
-                    lash,
-                    face_normals,
-                    temple_slope(eye),
-                    np.sign(eye["center"][0]) * eye.get("recess", 0),
-                )
-                for t in (0, 0.5, 1)
-            ]
-            shapes = stabilize_lids(shapes, eye, upper, contour)
-            if eye.get("_field") is not None:
-                shapes = socket_shading.shade_lids(shapes, eye, upper, eye["_field"])
+        lids = eye.pop("_lids", None)
+        if lids is None:
+            lids = _lid_pair(eye, radius)
+        for upper, shapes in zip((True, False), lids):
             node = part(
                 ("UpperLid." if upper else "LowerLid.") + side,
                 center,
                 shapes[0],
                 shapes[1:],
             )
-            frames = [
-                0,
-                21,
-                22,
-                23,
-                25,
-                27,
-                29,
-                61,
-                62,
-                63,
-                65,
-                67,
-                69,
-                96,
-                97,
-                98,
-                100,
-                102,
-                104,
-                120,
-            ]
-            values = np.array([0] + [0, 1, 2, 2, 1, 0] * 3 + [0])
             animate(
                 node,
                 "weights",

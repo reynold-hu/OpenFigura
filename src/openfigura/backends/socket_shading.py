@@ -116,6 +116,7 @@ def prepare(vertices, faces, uv, normals, texture, eyes):
             continue
         eye["socket_samples"] = field.count
         eye["_field"] = field
+        eye["_depth"] = depth
         idx = np.flatnonzero(near)
         x, y, z = xyz[idx].T
         recess = eye["recess"]

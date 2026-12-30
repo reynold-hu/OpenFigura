@@ -3080,3 +3080,53 @@ has stronger hard-light artifacts. Compare like-for-like at frame 23
   In eight matching relights the tool's largest per-image mean absolute
   RGB difference from the batch replay was below 0.001 on a 0–255 scale.
   No portrait re-projection or new weights were used.
+
+## eye-source-06 · Socket depth and visible aperture
+
+The comparison baseline is 9b48963. Batch N is
+`.local/runs/eye-source-06`. Only `aperture/final` is the retained
+candidate. All four inputs are regression subjects with existing model
+artifacts. This batch did not run image-to-mesh generation, change
+reference art or replace the golden baselines.
+
+- `.venv/bin/python "$N/profile.py"` traced lid and scan depth in the
+  eye frame (profile.log). The upper scan and lid on young intersect
+  with opposing depth slopes. Joint smoothing alone (p2) rotated 12
+  affected body triangle normals on young and 31 on maker past 90
+  degrees. See `.venv/bin/python "$N/check.py" p2`. The integration
+  now constrains signed area and edge growth on each layer.
+- The first CLI trial (N/final) still obscured the eye. Running
+  tools/body_first/eye_visibility.py on the two young GLBs measured
+  open ratios of 0.895–0.936 (young-rejected.json). A sparse body
+  corrective (morph/) restored the opening but made closed-lid contrast
+  worse. This was discarded, including the extra weight track. Compare
+  morph/final/metrics.json. Neither trial is an accepted model.
+- `bash "$N/run_aperture.sh"` copied verified inputs into fresh tasks,
+  ran CLI fullbody --finish, headless Blender, Khronos, Godot and a second
+  lighting pass using blink_review.py --side-light. Preflight reported
+  no errors, missing alpha on the senior source and asymmetry on maker
+  and mentor. Commands and per-task logs are in N and aperture/.
+  `bash "$N/visibility.sh"` compared two eyes, three camera yaws and
+  four gaze angles on each of young and maker. Open and half-blink
+  counts matched in all 48 pairs. No visible globe pixels in the
+  sampled closed targets. See aperture/{young,maker}-visibility.json.
+- In the same fixed image masks used for eye-source-05, young upper
+  gradient p95 went from 5.596 to 4.472 in studio light and 8.756 to
+  8.517 under a hard key. Maker lower changed from 4.732 to 3.500
+  and 6.727 to 6.103 respectively. Young upper studio p99 increased
+  from 26.567 to 30.034. These measure local contrast only. Hard side
+  light still reveals an outline. The eye and face remain separate.
+- `bash "$N/check_aperture.sh"` and `.venv/bin/python "$N/summarize.py"`
+  verified the four CLI reports, artifacts, worker hashes and exposure
+  records in report.json. All four had 121 samples, zero reported body
+  and lid/globe intersection frames, zero doubled edges, nine closed
+  frames in Godot and zero Khronos errors or warnings. Senior and mentor
+  GLBs were byte-identical to baseline. Changed views on young and maker
+  were limited to depth in body and lid positions and lid morph deltas.
+  The per-target comparisons found zero reversed normals and maximum edge
+  length ratios of 1.843 and 1.823 against the corresponding previous
+  targets. No continuous collision claim. Human approval remains pending.
+- `.venv/bin/python -m pytest tests -q` gave 815 passes in
+  aperture/final/suite.log. See aperture/assemble.log for the 126-frame
+  FFmpeg decode and probe of the 5.25 s studio comparison, 42 consecutive
+  Blender frames at 24 fps followed by a half-speed replay.
