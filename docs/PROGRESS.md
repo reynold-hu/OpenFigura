@@ -3033,3 +3033,50 @@ share the same fullbody operation. This run used the CLI on Mac.
   temple boundary. Lids remain separate. All results need human review.
 - `.venv/bin/python -m pytest tests -q` gave 801 passes (final/suite.log).
   Visual approval remains pending.
+
+## eye-source-05 · Eye shading in studio and side lighting
+
+Batch N is `.local/runs/eye-source-05`, E is eye-source-04 at fa89f08.
+The delivered trial is `N/guarded/final`. The first trial in N/final
+has stronger hard-light artifacts. Compare like-for-like at frame 23
+(closure) and 72 (oblique). No character was manually edited.
+
+- `bash "$N/pass.sh"` rendered separate albedo and uniform-material
+  probes from E in N/inspect. Young retained a ring with uniform material,
+  maker also had an albedo step. Independent geometry probes t3–t6
+  exposed dark lash remnants or changed iris visibility. None shipped.
+  Shading-only trials reused photo_paint and SciPy's thin-plate spline.
+  See docs/engineering/upstream-reuse.md for pinned sources.
+- `.venv/bin/python "$N/prep.py"` copied four existing task inputs and
+  verified model artifacts. Preflight reports under final/*-preflight.json
+  had zero errors. The senior reference lacks alpha and maker and mentor
+  have asymmetric silhouettes. All are regressions, no new image-to-mesh
+  runs. `bash "$N/final.sh"` ran fullbody --finish. The guarded repeat
+  used N/guarded as the batch root with its own task copies. The CLI and
+  MCP share the implementation. This batch exercised the CLI on Mac.
+- `bash "$N/guarded/run_review.sh"` with N set to the guarded directory
+  compared motion GLBs before reusing previously rendered frames for
+  byte-identical controls. It reran Khronos and headless Godot on all four.
+  `bash "$N/check-tool.sh"` replayed tools/body_first/blink_review.py
+  --side-light on saved scenes. `bash "$N/guarded/assemble.sh"` combined
+  matched consecutive Cycles frames 0–41, normal then half speed, and
+  compared all GLB views to E. See guarded/assemble.log, guarded/review.log
+  and guarded/final/after/*/{val.json,godot.log}.
+- Guarded metrics from metrics.py measure the 95th percentile of local
+  grayscale gradient in fixed crops, not aesthetic scores. Young upper
+  lid at closure fell 7.109 to 5.596 under soft light. Side light rose
+  7.632 to 8.756 (first attempt 11.402). Maker oblique temple fell
+  4.256 to 2.550 and 6.801 to 6.103 respectively. Maker lower-lid side
+  contrast increased 5.025 to 6.727. Side-lit shadows remain conspicuous.
+  No welded topology, socket contact guarantee or visual approval.
+- `.venv/bin/python -m pytest tests -q` gave 807 passes in
+  guarded/final/suite.log. No baseline changes or collision relaxations.
+- `.venv/bin/python "$N/finish.py"` saved report.json. Each guarded
+  candidate passed 121 sampled poses, nine closure frames and both
+  sets of body contact checks. Maximum normalized gap below 5.5e-8.
+  Khronos reported zero errors and warnings. Godot reported nine closed
+  frames per GLB. Senior and mentor stayed byte-identical to E. Changes to
+  young and maker were confined to normals, eyelid RGB and morph normals.
+  In eight matching relights the tool's largest per-image mean absolute
+  RGB difference from the batch replay was below 0.001 on a 0–255 scale.
+  No portrait re-projection or new weights were used.

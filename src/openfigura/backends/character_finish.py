@@ -197,6 +197,7 @@ def finish(src, dest, m, reference=None):
     from . import character_eyes as eyes
 
     detail = np.ones(len(data), "f") if reference else None
+    texture = eyes.texture_rgb(doc, buf) if reference else None
     anchors = eyes.locate(
         doc,
         buf,
@@ -207,6 +208,7 @@ def finish(src, dest, m, reference=None):
         source=reference,
         normals=data[:, 5:8],
         detail=detail,
+        texture=texture,
     )
     info["eye_mode"] = "source" if anchors else "preserve"
     eyes.sockets(v, anchors)
@@ -214,6 +216,10 @@ def finish(src, dest, m, reference=None):
     data[:, :3] = v[rev] * height + origin
     n = data[:, 5:8]
     eyes.blend_socket_normals(v[rev], n, anchors)
+    if any(eye["stylized"] for eye in anchors):
+        from . import socket_shading
+
+        socket_shading.prepare(v[rev], tri, data[:, 3:5], n, texture, anchors)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     j[wt == 0] = 0
     attrs = prim["attributes"]

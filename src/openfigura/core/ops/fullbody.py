@@ -99,12 +99,18 @@ def fullbody(
                 character_eyes,
                 character_finish,
                 skin_limits,
+                socket_shading,
             )
 
             result["baseline_sha256"] = sha256_file(baseline)
             result["finish_workers"] = {
                 Path(mod.__file__).name: sha256_file(Path(mod.__file__))
-                for mod in (character_finish, skin_limits, character_eyes)
+                for mod in (
+                    character_finish,
+                    skin_limits,
+                    character_eyes,
+                    socket_shading,
+                )
             }
             result["finish"] = character_finish.finish(
                 baseline, out / "motion.glb", result["binding"]["profile"], reference

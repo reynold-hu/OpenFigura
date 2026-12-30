@@ -290,3 +290,28 @@ blender -b --factory-startup --disable-autoexec "$OUT/motion.blend" \
 ffmpeg -n -framerate 24 -i "$OUT/blink/eye-%d.png" -frames:v 42 \
   -c:v libx264 -pix_fmt yuv420p -crf 14 "$OUT/blink.mp4"
 ```
+
+### Check the upper socket under a second light
+
+On tall stylized eyes, `fullbody --finish` and `figura_fullbody(finish=true)`
+sample the visible skin around each eye after shaping the socket.
+`finish.eyes[].socket_samples` gives the number of accepted samples.
+Zero means the fit was skipped for lack of support. An absent key means
+the eye did not enter this path. The source-mode and portrait projection
+requirements above still apply.
+
+A shared thin-plate spline estimates colour and normals. The solver
+limits normal changes on shallow sockets, preserves the central lash
+and recomputes shading for the blink targets. This leaves the eyelids
+as independent surfaces. It cannot remove geometric shadows at a seam.
+Examine frame 23 under a strong side light and the temple at 72 before
+accepting any reduction in the outline under soft light.
+
+```sh
+blender -b --factory-startup --disable-autoexec "$OUT/motion.blend" \
+  --python-exit-code 1 -P tools/body_first/blink_review.py -- "$OUT/key" --side-light
+```
+
+This writes `light-23.png` and `light-72.png` in a fresh directory.
+Keep the lighting, pose and camera matched between candidates. The light
+moves between the two test poses. The saved Blender file stays unchanged.

@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 
 from openfigura._vendor import photo_paint as pp
 from openfigura.backends import fullbody as fb
+from openfigura.backends import socket_shading
 
 
 def eye_pair(rgb, kernel=27):
@@ -338,17 +339,31 @@ def stabilize_lids(shapes, eye, upper, contour=None):
     return result
 
 
-def locate(
-    doc, blob, points, faces, uv, neck, *, source=None, normals=None, detail=None
-):
-    if source is None:
-        return []
+def texture_rgb(doc, blob):
     index = pp.base_colour_image_index(doc)
     view = doc["bufferViews"][doc["images"][index]["bufferView"]]
     start = view.get("byteOffset", 0)
-    tex = np.asarray(
+    return np.asarray(
         Image.open(io.BytesIO(blob[start : start + view["byteLength"]])).convert("RGB")
     )
+
+
+def locate(
+    doc,
+    blob,
+    points,
+    faces,
+    uv,
+    neck,
+    *,
+    source=None,
+    normals=None,
+    detail=None,
+    texture=None,
+):
+    if source is None:
+        return []
+    tex = texture_rgb(doc, blob) if texture is None else texture
     scale = 900 / (1 - neck)
     px = np.column_stack((512 + points[:, 0] * scale, (1 - points[:, 1]) * scale))
     tri = faces[(px[faces, 1].min(1) < 1024)]
@@ -476,6 +491,8 @@ def locate(
         visible = creases * fb.ramp((fine - 90) / 48)
         for eye in eyes:
             eye["crease_map"] = visible
+    for eye in eyes:
+        eye["recess"] = 0.0
     if eyes[0]["stylized"] == eyes[1]["stylized"]:
         strength = float(
             fb.ramp((np.mean([e["temple_depth"] for e in eyes]) - 1.0) / 0.50)
@@ -1045,6 +1062,8 @@ def attach(doc, buf, eyes, origin, height, head):
                 for t in (0, 0.5, 1)
             ]
             shapes = stabilize_lids(shapes, eye, upper, contour)
+            if eye.get("_field") is not None:
+                shapes = socket_shading.shade_lids(shapes, eye, upper, eye["_field"])
             node = part(
                 ("UpperLid." if upper else "LowerLid.") + side,
                 center,
@@ -1082,6 +1101,7 @@ def attach(doc, buf, eyes, origin, height, head):
                 "SCALAR",
             )
     for eye in eyes:
+        eye.pop("_field", None)
         eye.pop("skin_fit", None)
         eye.pop("crease_map", None)
         eye.pop("surround", None)

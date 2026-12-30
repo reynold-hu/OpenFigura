@@ -34,3 +34,18 @@ FaceVerse V4固定`19c67cc4d7234b1ea7d55a185a2cb55fd49bb877`，28文件先
 代码迁入不代表脸已修好。weights未打包，CPU只实际调用了无weights的上游
 旋转/眼旋转/投影/法线函数；未验证照片→FaceVerse参数→完整头部生成。
 Sim3DR保留源码，尚未编译。详见`third_party/faceverse-v4/SOURCE.json`。
+
+## eye-source-05 眼周接缝
+
+本次按提交固定三个只读研究快照。桌面 Local/Opensource 下为稀疏检出。
+运行时继续使用项目已有的 SciPy 和 photo_paint，不引入新依赖或第三方资产。
+
+| 快照 | 阅读范围与许可 | 使用边界 |
+| --- | --- | --- |
+| [SciPy](https://github.com/scipy/scipy/blob/62773c8eba83d49ca2a287adb25130bde2a16430/scipy/interpolate/_rbfinterp.py) | 插值源码，BSD-3-Clause | 直接调用环境中 SciPy 1.18.1 的 RBFInterpolator。以眼睛半宽为单位，用有平滑项的薄板样条拟合可见皮肤样本。快照只作源码参考。 |
+| [libigl](https://github.com/libigl/libigl/blob/6ef11ac680bb75910698443206ef8de21899f03d/tutorial/501_HarmonicParam/main.cpp) | 角度加权法线、边界与调和参数化。核心相关头文件标注 MPL-2.0 | 这些函数需要几何对应关系。当前眼睑和脸部独立且存在多层遮挡，投到同一平面不保证一一对应。未编译、复制或引入其 C++ 模块。 |
+| [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit/blob/da5f95a607f5e6b37755b38d3385d7f2853732e5/README.md) | MIT，固定拓扑及眼窝、眼球、过渡区分工 | 借鉴分区。静态索引无法直接套用任意 Pixal 三角网格。没有引入模型或权重。 |
+
+OpenFigura 负责筛选有效样本、转换坐标和限制作用区域。复用现有
+`photo_paint.rasterize` 与 `sample_rgb` 读取可见面和 UV 颜色。
+没有新增源码搬运、删减、二进制分发或运行上游安装脚本。

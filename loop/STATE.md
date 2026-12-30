@@ -284,3 +284,12 @@ generalization.mp4 是卷发女工、灰发男士的动画，左为旧版失败�
 看 blink.mp4 和 transfer.mp4，左为基线、右为新候选。四例均 needs_review。
 下一步优先解决卷发人物太阳穴的硬边和小满上眼窝的圆弧，不应继续简单加深
 眼下细纹。需要独立闭眼参考和不同光照的盲测。自动化保持关闭。
+
+## eye-source-05
+
+对照基线 fa89f08。报告在 .local/runs/eye-source-05/report.json，
+交付对照在 guarded/final/blink.mp4、light-23.png、light-72.png。
+根目录 final 是第一轮偏转过大的反例。小满柔光上眼窝圆弧和卷发角色的
+太阳穴色块减弱。硬侧光闭眼时局部梯度仍比基线高，面部接缝未消除。
+窄眼两例 GLB 与基线逐字节一致。四例均 needs_review，自动化保持关闭。
+下一步应测眼窝遮挡和光照对接缝的影响，保留灯光对照与原图约束。
