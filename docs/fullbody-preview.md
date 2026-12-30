@@ -18,7 +18,7 @@ arms down or slightly out, feet on the same level, glTF +Y up, facing
 -Z. Joint positions are estimates from height, width and surface depth.
 The generated skeleton has a pelvis, spine, chest, neck, head and bilateral
 arm, forearm, hand, thigh, shin, foot and toe joints. Up to four influences
-per vertex. No finger or face controls. A 5-second 24 fps timeline contains
+per vertex. The base rig has no finger or face controls. A 5-second 24 fps timeline contains
 an in-place gait (0–47), squat (48–85) and arm raise (86–119). Frame 120
 repeats the rest pose. This is a procedural diagnostic motion. It does not
 provide planted locomotion, universal autorigging or cloth simulation.
@@ -195,6 +195,15 @@ bound `base.glb` next to `motion.glb`. Keep both files. The existing
 - The Blender audit tests the original 11 region pairs with both current
   weights and frozen pre-conditioning labels on the repaired connectivity.
   The eye test adds four globe versus lid pairs including the closure pose.
+  With generated eyes the worker also measures all 97 corresponding upper
+  and lower margin points per eye in eye-local coordinates on frames 23–25,
+  63–65 and 98–100. The denominator is the span between upper margin
+  endpoints. Inspect each frame's `lid_gap_ratio` in audit.json and the
+  summary fields `closure_samples` and `max_lid_gap_ratio`. A maximum
+  above 0.00001 rejects the candidate with `incomplete_blink`. Missing
+  measurements fail the audit. This check assumes the generated strip
+  layout and diagnostic blink timing. It measures alignment of the moving
+  edges only. A closed lid can still have a visible outline on the face.
   It does not cover adjacent body regions, eye versus socket, within-garment
   self-intersection or subframes. A clean result remains `needs_review`.
 
@@ -223,9 +232,21 @@ uses a flatter lid over the globe. Detection uses local luminance and can
 retry a missing socket pair with a smaller morphology kernel. A narrow
 pair also needs narrow contours in the verified original.
 
+On both lids, the outer band stays fixed relative to the head while the
+measured lash edge can move through the entire blink, even on an elongated
+corner. For deep stylized sockets, check `finish.eyes[].fitted_skin`.
+A local fit estimates shading normals and colour from the skin surrounding
+the eye. Sparse or one-sided samples disable that fit. Independent eyelids
+can still show a boundary, especially under side lighting. During optional
+portrait projection a failed dark-eye measurement retries darker cutoffs.
+A connected region touching the crop boundary cannot qualify.
+
 For lower openings, the face pass estimates fine dark lines from the source
 using the two eyes as registration anchors. It limits the transfer to
-visible, front-facing skin near the lower lid, outer corner and smile fold.
+visible, front-facing areas near the lower lid, outer corner, smile fold and
+forehead. The forehead filter favors warm, bright pixels and may miss
+features in shadow or on darker skin. Fine source lines also transfer to
+the outer lid where it covers the scan.
 The GLB stores the multiplier in normalized RGBA vertex colours on the body
 when any quantized values differ from white. The atlas is unchanged by
 this step. Inspect `finish.cheek_detail_vertices` and check that your target
@@ -254,3 +275,18 @@ Use a fresh task copy. If portrait alignment fails, keep that failure and
 review a separate candidate from the original generated GLB. Inspect the
 closed lids, lash remnants, cheek colour and oblique temple. A clean
 globe-versus-lid audit cannot certify those transitions.
+
+
+### Replay a blink close-up
+
+For a source-mode scene saved by the review tool, render all 42 frames
+of the first blink window, plus an oblique pose at frame 72 and the last
+closure at 98. Use a new folder per candidate. The close-up camera tracks
+the eye centres and the script leaves the saved Blender file intact.
+
+```sh
+blender -b --factory-startup --disable-autoexec "$OUT/motion.blend" \
+  --python-exit-code 1 -P tools/body_first/blink_review.py -- "$OUT/blink"
+ffmpeg -n -framerate 24 -i "$OUT/blink/eye-%d.png" -frames:v 42 \
+  -c:v libx264 -pix_fmt yuv420p -crf 14 "$OUT/blink.mp4"
+```

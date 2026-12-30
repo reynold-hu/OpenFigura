@@ -191,4 +191,14 @@ def rejection_reasons(
                 raise ValueError("Incomplete character audit")
             if audit[key]:
                 reasons.append(reason)
+        if eyes:
+            gap = audit.get("max_lid_gap_ratio")
+            if (
+                audit.get("closure_samples") != 9
+                or type(gap) not in (int, float)
+                or not 0 <= gap < float("inf")
+            ):
+                raise ValueError("Incomplete eyelid closure audit")
+            if gap > 1e-5:
+                reasons.append("incomplete_blink")
     return reasons

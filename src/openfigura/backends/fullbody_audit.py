@@ -91,6 +91,34 @@ def overlaps(v,first,second,faces,boxes):
 
 ids={k:np.unique(f) for k,f in faces.items()}
 fixed_ids={k:np.unique(f) for k,f in frozen.items()}
+# The generated clip holds three closures for three frames each.
+# Check the evaluated mesh, not the value of the animation channel.
+closed_frames = {start + offset for start in (23, 63, 98) for offset in range(3)}
+
+
+def closure_gaps(scene):
+    deps = bpy.context.evaluated_depsgraph_get()
+    gaps = {}
+    for side in ("L", "R"):
+        inv = scene.objects["Eye." + side].matrix_world.inverted()
+        margins = []
+        for prefix in ("UpperLid.", "LowerLid."):
+            obj = scene.objects[prefix + side].evaluated_get(deps)
+            points = xyz(obj.data)
+            # Our exported strips start with the shared margin. Fail
+            # closed if an importer changed the expected grid order.
+            if len(points) != 29 * 97 or not np.all(np.diff(points[:97, 0]) > 0):
+                raise ValueError("Unsupported lid topology")
+            transform = np.asarray(inv @ obj.matrix_world)
+            margins.append(points[:97] @ transform[:3, :3].T + transform[:3, 3])
+        width = np.linalg.norm(margins[0][0] - margins[0][-1])
+        delta = np.linalg.norm(margins[0] - margins[1], axis=1)
+        if not np.isfinite(delta).all() or not width > 0:
+            raise ValueError("Invalid lid geometry")
+        gaps[side] = float(delta.max() / width)
+    return gaps
+
+
 def eye_test(scene):
     # Test the actual triangulated surfaces, including the interpolated
     # shape keys, in eye-local coordinates. Body tests deliberately keep
@@ -132,6 +160,8 @@ for frame in range(121):
     if frozen:
         rows[-1]['baseline_contacts']=fixed_counts
         rows[-1]['eye_contacts']=eye_test(scene) if has_eyes else {}
+        if has_eyes and frame in closed_frames:
+            rows[-1]["lid_gap_ratio"] = closure_gaps(scene)
     if frame%10==0:print(frame,counts,rows[-1]['doubled_edges'],flush=True)
 summary=dict(samples=len(rows),pairs=len(pairs),triangles={k:len(v) for k,v in faces.items()},
     tested_triangles=sum(map(len,faces.values())),total_triangles=len(tri),
@@ -142,6 +172,10 @@ summary=dict(samples=len(rows),pairs=len(pairs),triangles={k:len(v) for k,v in f
 if frozen:
     summary['baseline_collision_frames']=sum(any(row['baseline_contacts'].values()) for row in rows[:-1])
     summary['eye_collision_frames']=sum(any(row['eye_contacts'].values()) for row in rows) if has_eyes else None
+    if has_eyes:
+        gaps = [max(row["lid_gap_ratio"].values()) for row in rows if "lid_gap_ratio" in row]
+        summary["closure_samples"] = len(gaps)
+        summary["max_lid_gap_ratio"] = max(gaps)
     summary['baseline_triangles']={k:len(v) for k,v in frozen.items()}
 (out/'audit.json').write_text(json.dumps(dict(summary=summary,frames=rows),indent=2))
 if max(summary['rest'],summary['loop'])>1e-5:raise ValueError('Rest mismatch')

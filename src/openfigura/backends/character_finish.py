@@ -213,6 +213,7 @@ def finish(src, dest, m, reference=None):
     info["eyes"] = anchors
     data[:, :3] = v[rev] * height + origin
     n = data[:, 5:8]
+    eyes.blend_socket_normals(v[rev], n, anchors)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     j[wt == 0] = 0
     attrs = prim["attributes"]

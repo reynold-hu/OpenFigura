@@ -112,12 +112,15 @@ def test_character_gate_checks_eyes_and_frozen_labels_separately():
         "collision_frames": 0,
         "baseline_collision_frames": 1,
         "eye_collision_frames": 1,
+        "closure_samples": 9,
+        "max_lid_gap_ratio": 0.009,
         "peak_doubled_edges": 0,
     }
     topology = {"open_edges": 0, "overused_edges": 1, "collapsed_edges": 1}
     assert set(rejection_reasons(audit, topology, finish=True)) == {
         "baseline_intersections",
         "eye_intersections",
+        "incomplete_blink",
         "overused_edges",
         "collapsed_edges",
     }
@@ -450,3 +453,189 @@ def test_small_narrow_socket_detection():
     for x in [345, 655]:
         cv.ellipse(a, (x, 548), (31, 18), 0, 0, 360, (43, 22, 12), -1)
     assert np.allclose([c for c, w, h in eye_pair(a)], [[345, 548], [655, 548]], atol=2)
+
+
+def test_blink_pins_rim_but_keeps_measured_lash_motion():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import stabilize_lids
+
+    rest = np.zeros((29, 97, 3))
+    rest[:, :, 0] = np.linspace(-1.9, 1.9, 97)
+    moved = rest.copy()
+    moved[:, :, 1] = 0.5
+    normal = np.zeros_like(rest)
+    normal[:, :, 2] = -1
+    colors = np.full_like(rest, 0.5)
+    shapes = [
+        (v.reshape(-1, 3), normal.reshape(-1, 3), colors.reshape(-1, 3), [])
+        for v in [rest, moved]
+    ]
+    out = stabilize_lids(shapes, {"half_width": 1}, True)
+    closed = out[1][0].reshape(rest.shape)
+    assert np.array_equal(closed[-1], rest[-1])
+    assert np.array_equal(closed[:, [0, -1]], rest[:, [0, -1]])
+    assert np.array_equal(closed[0, 48], moved[0, 48])
+    assert np.array_equal(out[0][0], rest.reshape(-1, 3))
+    assert np.array_equal(moved[:, :, 1], np.full((29, 97), 0.5))
+
+
+def test_socket_fit_rejects_sparse_and_unilateral_samples():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import fit_skin
+
+    y, x = (np.indices((161, 161)) - 80) / 40.0
+    z = 0.2 * x - 0.1 * y + 0.08 * x * x
+    rgb = np.full((*x.shape, 3), [124, 72, 53], dtype=np.uint8)
+    z[x < 0] = np.nan
+    assert fit_skin(x, y, z, rgb, [124, 72, 53], 0.8) is None
+    z[:] = 0.2 * x - 0.1 * y + 0.08 * x * x
+    z[::5, ::4] = 1.8
+    coeff = fit_skin(x, y, z, rgb, [124, 72, 53], 0.8)
+    assert np.allclose(coeff[:, 0], [0, 0.2, -0.1, 0.08, 0, 0], atol=0.005)
+    assert np.allclose(coeff[0, 1:], [124, 72, 53], atol=0.01)
+
+
+def test_fitted_skin_is_shared_by_both_lids_and_not_serialized():
+    import json
+
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import attach, lid_curves
+
+    doc = {
+        "meshes": [],
+        "nodes": [{}],
+        "buffers": [{}],
+        "bufferViews": [],
+        "accessors": [],
+        "materials": [],
+        "animations": [{"samplers": [], "channels": []}],
+        "skins": [{"joints": [0] * 5}],
+    }
+    mask = np.zeros((30, 40), bool)
+    mask[4:8, 2:38] = True
+    mask[4:27, 10:30] = True
+    skin = [120, 70, 50]
+    fit = np.zeros((6, 4))
+    fit[0, 1:] = skin
+    eyes = [
+        {
+            "center": [x, 0.8, -0.1],
+            "half_width": 0.02,
+            "half_height": 0.016,
+            "source_box": [0, 0, 36, 24],
+            "source_half_width": 18,
+            "stylized": True,
+            "patch": np.full((73, 73, 3), 40, np.uint8),
+            "skin": skin,
+            "skin_fit": fit,
+            "contour": lid_curves(mask, 19.5, 14.5, 18),
+            "pixels": 55,
+            "surround": np.full((321, 321, 3), skin, np.uint8),
+            "lash": np.array([35, 28, 20]),
+            "face_normals": None,
+            "recess": 1.0,
+        }
+        for x in (-0.04, 0.04)
+    ]
+    buf = bytearray()
+    attach(doc, buf, eyes, np.zeros(3), 1.0, np.zeros(3))
+    assert len(doc["meshes"]) == 6
+    assert doc["buffers"][0]["byteLength"] == len(buf)
+    assert all("surround" not in eye and "skin_fit" not in eye for eye in eyes)
+    json.dumps(eyes, allow_nan=False)
+    for mesh in doc["meshes"]:
+        if "Lid." in mesh["name"]:
+            prim = mesh["primitives"][0]
+            assert len(prim["targets"]) == 2
+            assert doc["accessors"][prim["attributes"]["COLOR_0"]]["count"] == 29 * 97
+
+
+def test_blink_closes_even_when_a_long_lash_reaches_the_pinned_strip():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import _lid, stabilize_lids
+
+    contour = np.zeros((4, 97))
+    contour[0, 6:52] = 0.5
+    contour[1, 6:52] = -0.5
+    margins = []
+    for upper in [True, False]:
+        shapes = [
+            _lid(1.53, 1, 0.9, [120, 70, 50], upper, True, t, contour=contour)
+            for t in (0, 0.5, 1)
+        ]
+        out = stabilize_lids(shapes, {"half_width": 1}, upper, contour)
+        assert np.array_equal(out[0][0][-97:], out[2][0][-97:])
+        margins.append(out[2][0][:97])
+    np.testing.assert_allclose(*margins, atol=1e-8)
+
+
+def test_blink_audit_rejects_missing_and_nonfinite_evidence():
+    from openfigura.core.ops.fullbody import rejection_reasons
+
+    audit = {
+        "samples": 121,
+        "pairs": 11,
+        "collision_frames": 0,
+        "baseline_collision_frames": 0,
+        "eye_collision_frames": 0,
+        "peak_doubled_edges": 0,
+    }
+    topology = {"open_edges": 0, "overused_edges": 0, "collapsed_edges": 0}
+    for samples, gap in [(8, 0), (9, float("nan")), (9, -1), (9, None)]:
+        audit.update(closure_samples=samples, max_lid_gap_ratio=gap)
+        with pytest.raises(ValueError, match="Incomplete"):
+            rejection_reasons(audit, topology, finish=True)
+    audit.update(closure_samples=9, max_lid_gap_ratio=1e-7)
+    assert not rejection_reasons(audit, topology, finish=True)
+
+
+def test_outer_crease_transfer_leaves_lash_and_iris_alone():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import stabilize_lids
+
+    rest = np.zeros((29, 97, 3))
+    rest[:, :, 0] = np.linspace(-1.9, 1.9, 97)
+    rest[:, :, 1] = np.linspace(0, -1.9, 29)[:, None]
+    xyz = rest.reshape(-1, 3)
+    shapes = [(xyz, xyz, np.ones_like(xyz), [])]
+    eye = {
+        "center": [0.1, 0.8, 0.0],
+        "half_width": 1,
+        "half_height": 0.36,
+        "source_center": [50, 50],
+        "source_half_width": 20,
+        "crease_map": np.full((101, 101), 0.3, "f"),
+    }
+    colors = stabilize_lids(shapes, eye, False)[0][2].reshape(rest.shape)
+    assert np.all(colors[:3] == 1)
+    assert np.all(colors[4, 48] == 1)
+    assert np.all(colors[5, 85] < 1)
+    assert np.all(colors[5, 11] == 1)
+    assert np.all(colors[15, 48] < 1)
+
+
+def test_forehead_detail_is_source_bound_and_excludes_grey_hair():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import cheek_detail
+
+    eyes = [
+        {
+            "center": [-0.5, 0.3, 0.0],
+            "source_center": [150, 100],
+            "source_spacing": 100,
+        },
+        {"center": [0.5, 0.3, 0.0], "source_center": [50, 100], "source_spacing": 100},
+    ]
+    rgb = np.full((200, 200, 3), [230, 195, 175], "u1")
+    vertex = np.array([[0.0, 0.9, 0.0]])
+    normal = np.array([[0.0, 0.0, -1]])
+    depth = np.zeros((1024, 1024))
+
+    def sample():
+        return cheek_detail(rgb, eyes, vertex, normal, depth, 4)[0]
+
+    assert sample() == 1
+    rgb[39:42, 80:120] = [200, 165, 145]
+    assert 0.5 < sample() < 1
+    rgb[39:42, 80:120] = [160, 160, 160]
+    assert sample() == 1

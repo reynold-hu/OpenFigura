@@ -2981,3 +2981,55 @@ Replays require fresh copies since the CLI protects output files.
   lid/skin and socket interior contact, subframes and untested region pairs.
   `.venv/bin/python -m pytest -q tests` gave 793 passes in tests.log.
   All four remain needs_review with visual approval pending.
+
+## eye-source-04 · Blink closure and source skin detail
+
+Local batch E is `.local/runs/eye-source-04`. D is eye-source-03 from
+239974e. These are four regression subjects from D, without another 3D
+generation run. None count as blind holdouts. The agent interfaces still
+share the same fullbody operation. This run used the CLI on Mac.
+
+- Ran `.venv/bin/python "$E/prep.py"` on fresh task copies. `openfigura
+  preflight IMAGE` reports no errors for the four references in
+  final/*-preflight.json. Silver-scarf lacks alpha. Maker and mentor have
+  asymmetric silhouettes. Used the photo-paint path with the existing
+  calibrated capture for maker via `D=$E bash "$D/portrait.sh" maker`.
+  A connected dark area reaching the crop edge previously blocked
+  portrait alignment. Retrying isolated darker contours enabled alignment
+  (maker-portrait.json). Maker changes both portrait projection and lid
+  treatment. The other three keep the same source GLBs.
+- Discarded direct seam joins. Probes b6 and b7 showed collapsed edges or
+  visible dark artifacts. The first fitted-skin run lost its surrounding
+  patch before both lids were emitted (maker-first-failed.json). Retained
+  the patch through both calls and added an integration test. The first
+  stabilized version also pinned part of a long lash before closure.
+  Replayed `bash "$E/test_gate.sh"` on both young scenes. The intermediate
+  candidate in after/ reports a peak gap of 0.00901 of the lid span and
+  is rejected by the new check. Final replay measures 5.43e-8 (gate.log).
+- `bash "$E/final.sh"` ran fullbody --finish. `bash "$E/wait_render.sh"`
+  ran GLB validation, Godot and Blender on the final results. All four
+  have 121 samples, zero flagged intersections on the two body labellings
+  and the four lid/globe pairs, zero doubled edges, nine closure samples
+  and peak gap below 5.5e-8. No Khronos errors or warnings. Godot saw
+  nine closed frames and a five-second, 19-bone clip. The completed export
+  retains its own base atlas bytes and body animation data. Verified with
+  `.venv/bin/python "$E/validate_final.py" young senior maker mentor`
+  (report.json, validation.log). No socket interior or subframe guarantee.
+- `bash "$E/continuous.sh"` filled missing frames for the earlier comparison.
+  `.venv/bin/python "$E/compare_final.py" blink` and the same command with
+  `transfer` produced final/{blink,transfer}.mp4. Each uses consecutive
+  Blender frames 0–41 then a half-speed replay. Both decoded with FFmpeg
+  and measured 960x960, 126 frames, 5.25 s. The PNGs with the same stems
+  show source, prior, current. Frame 72 uses an oblique camera.
+  Reopened final/after/young/motion.blend with Blender and
+  `-P tools/body_first/blink_review.py -- "$E/replay-young"` (replay.log).
+  All 44 replay RGB arrays matched the first render.
+- `H=$D D=$E/final .venv/bin/python "$D/board.py"` measured image gradient
+  p90 in fixed regions (final/*-diagnostics.json). Young frame 23 under-eye
+  fell 1.50 to 1.12 while the wider ring rose 2.69 to 2.83. The upper arc
+  is still visible. Senior frame 0 smile region rose 4.72 to 5.11. These
+  are contrast changes only. Static creases remain weaker than the source,
+  mentor's under-eye shading looks heavy and maker has a conspicuous
+  temple boundary. Lids remain separate. All results need human review.
+- `.venv/bin/python -m pytest tests -q` gave 801 passes (final/suite.log).
+  Visual approval remains pending.

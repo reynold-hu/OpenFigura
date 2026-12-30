@@ -79,7 +79,20 @@ def raised_lash(rgb, depth, x, y):
     )
 
 
-def cheek_detail(source, eyes, vertices, normals, depth, scale):
+def _crease_map(source, spacing):
+    light = cv.cvtColor(source, cv.COLOR_RGB2GRAY).astype("f")
+    # A dark line against its immediate surroundings survives a change in
+    # diffuse light. Discard broad lighting gradients and isolated speckle.
+    sigma = max(1.2, spacing * 0.037)
+    fine = cv.GaussianBlur(light, (0, 0), 0.65)
+    dark = cv.GaussianBlur(fine, (0, 0), sigma) - fine
+    contrast = np.clip((dark - 1.8) / 46.0, 0, 0.56)
+    contrast *= fb.ramp((fine - 55) / 50)
+    contrast = cv.GaussianBlur(contrast, (0, 0), max(0.85, 0.012 * spacing))
+    return contrast, fine
+
+
+def cheek_detail(source, eyes, vertices, normals, depth, scale, *, crease_map=None):
     """Project only visible skin microcontrast, centred on the measured eyes.
 
     Input image X runs opposite to the mesh. A neutral vertex gain leaves
@@ -92,13 +105,7 @@ def cheek_detail(source, eyes, vertices, normals, depth, scale):
         raise ValueError("Invalid eye baseline")
     origin = np.mean([eye["center"] for eye in eyes], axis=0)
     dx, dy, _ = ((vertices - origin) / spacing).T
-    keep = (
-        (abs(dx) < 0.99)
-        & (abs(dx) > 0.11)
-        & (dy < 0.15)
-        & (dy > -1.13)
-        & (normals[:, 2] < -0.3)
-    )
+    keep = (abs(dx) < 1.06) & (dy < 0.99) & (dy > -1.13) & (normals[:, 2] < -0.3)
     ids = np.flatnonzero(keep)
     x, y, z = vertices[ids].T
     px = np.floor(512 + x * scale).astype(int)
@@ -129,23 +136,24 @@ def cheek_detail(source, eyes, vertices, normals, depth, scale):
         * fb.ramp((v - 0.30) / 0.16)
         * fb.ramp((1.09 - v) / 0.24)
     )
-    support = np.maximum.reduce([below, outer, fold]) * fb.ramp((0.96 - u) / 0.14)
-    support *= fb.ramp((-normals[ids, 2] - 0.30) / 0.42)
+    # Broad, evenly lit forehead and eye-corner creases are often lost
+    # when resampling the portrait. Limit forehead transfer to flesh tones
+    # so grey hair and eyebrows do not cast a second, painted shadow.
+    forehead = (
+        fb.ramp((-v - 0.40) / 0.13)
+        * fb.ramp((0.94 + v) / 0.16)
+        * fb.ramp((0.66 - u) / 0.22)
+    )
+    support = np.maximum.reduce([below, outer, fold]) * fb.ramp((1.04 - u) / 0.19)
 
     a, b = [np.asarray(e["source_center"]) for e in eyes]
     baseline = a - b
     axis = np.stack([baseline, [-baseline[1], baseline[0]]])
     xy = (a + b) * 0.5 + np.column_stack((-dx[ids], v)) @ axis
-    light = cv.cvtColor(source, cv.COLOR_RGB2GRAY).astype("f")
-    # A dark line against its immediate surroundings survives a change in
-    # diffuse light. Discard broad lighting gradients and isolated speckle.
-    sigma = max(1.2, left["source_spacing"] * 0.037)
-    fine = cv.GaussianBlur(light, (0, 0), 0.65)
-    dark = cv.GaussianBlur(fine, (0, 0), sigma) - fine
-    contrast = np.clip((dark - 1.8) / 46.0, 0, 0.56)
-    contrast *= fb.ramp((fine - 55) / 50)
-    contrast = cv.GaussianBlur(
-        contrast, (0, 0), max(0.85, 0.012 * left["source_spacing"])
+    contrast, fine = (
+        crease_map
+        if crease_map is not None
+        else _crease_map(source, left["source_spacing"])
     )
     sampled = np.concatenate(
         [
@@ -155,7 +163,18 @@ def cheek_detail(source, eyes, vertices, normals, depth, scale):
             for q in np.array_split(xy, 1 + len(ids) // 24000)
         ]
     )
-    gain[ids] -= support * sampled
+    if np.any(forehead):
+        warm = source[:, :, 0].astype("f") - source[:, :, 2]
+        skin = fb.ramp((warm - 10) / 14) * fb.ramp((fine - 130) / 42)
+        zone = forehead > 0
+        pixels = np.rint(xy[zone]).astype(int)
+        ii, jj = pixels.T
+        valid = (ii >= 0) & (ii < skin.shape[1]) & (jj >= 0) & (jj < skin.shape[0])
+        support[np.flatnonzero(zone)[valid]] = (
+            forehead[zone][valid] * skin[jj[valid], ii[valid]] * 0.80
+        )
+    support *= fb.ramp((-normals[ids, 2] - 0.30) / 0.42)
+    gain[ids] -= support * np.minimum(0.58, sampled * 1.42)
     return gain
 
 
@@ -189,6 +208,134 @@ def apply_detail(doc, buf, prim, gain):
         )
         buf.extend(pixels.tobytes())
     return count
+
+
+def _basis(x, y):
+    return np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], axis=-1)
+
+
+def fit_skin(x, y, z, rgb, skin, ratio):
+    """Fit local depth and RGB to an annulus of unobscured skin in eye units."""
+    r = np.hypot(x, y / max(0.5, ratio))
+    usable = (
+        (r > 1.13)
+        & (r < 2.1)
+        & (abs(x) < 1.58)
+        & (abs(y) < 1.64)
+        & (z > -0.95)
+        & (z < 2.1)
+    )
+    usable &= np.linalg.norm(rgb.astype(float) - skin, axis=2) < 62
+    if usable.sum() < 90:
+        return None
+    design = _basis(x[usable], y[usable])
+    obs = np.column_stack([z[usable], rgb[usable]])
+    keep = np.ones(len(obs), bool)
+    for _ in range(4):
+        rows = design[keep]
+        if not all(
+            np.any(rows[:, i] * sign > 0.35) for i in (1, 2) for sign in (-1, 1)
+        ):
+            return None
+        coefficients, _, rank, singular = np.linalg.lstsq(rows, obs[keep], rcond=None)
+        if rank < 6 or singular[-1] < singular[0] * 0.001:
+            return None
+        residual = abs((design @ coefficients - obs)[:, 0])
+        keep = residual <= max(1e-6, np.percentile(residual, 72))
+    return coefficients
+
+
+def _skin_surface(co, x, y):
+    dx = co[1, 0] + 2 * x * co[3, 0] + y * co[4, 0]
+    dy = co[2, 0] + 2 * y * co[5, 0] + x * co[4, 0]
+    normal = np.stack([dx, dy, -np.ones_like(x)], axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    return normal
+
+
+def blend_socket_normals(vertices, normals, eyes):
+    """Share the fitted skin normal with the adjacent scan on deep sockets."""
+    for eye in eyes:
+        co = eye.get("skin_fit")
+        if co is None:
+            continue
+        x, y, z = ((vertices - eye["center"]) / eye["half_width"]).T
+        r = np.hypot(x, y / 0.90)
+        sel = (r < 1.78) & (z < 2.4) & (z > -0.85) & (normals[:, 2] < 0)
+        base = _skin_surface(co, x[sel], y[sel])
+        amount = (
+            fb.ramp((1.78 - r[sel]) / 0.57)
+            * fb.ramp((z[sel] + 0.85) / 0.39)
+            * fb.ramp((2.4 - z[sel]) / 0.72)
+        )
+        normals[sel] += (base - normals[sel]) * (0.46 * eye["recess"] * amount[:, None])
+
+
+def stabilize_lids(shapes, eye, upper, contour=None):
+    """Keep the outer rows fixed in head space and the inner stroke mobile."""
+    width = eye["half_width"]
+    ref = shapes[0][0].reshape(29, 97, 3)
+    p = np.linspace(0, 1, len(ref))[:, None]
+    fixed = np.maximum(
+        fb.ramp((p - 0.08) / 0.65), fb.ramp((abs(ref[:, :, 0]) / width - 1.36) / 0.29)
+    )
+    if contour is not None:
+        # An asymmetric, long lash can extend into the pinned side strip.
+        # Where the measured lid edges start apart, both must reach the same
+        # closed curve. Taper this correction away from the moving margin.
+        aperture = contour[0] != contour[1]
+        fixed[:, aperture] *= fb.ramp(p / 0.38)
+    result = []
+    co = eye.get("skin_fit")
+    for v, n, c, tri in shapes:
+        pos = v.reshape(ref.shape)
+        pos = ref + (1 - fixed[:, :, None]) * (pos - ref)
+        if co is not None:
+            x, y, _ = (pos / width).transpose(2, 0, 1)
+            r = np.hypot(x, y / 0.86)
+            m = n.reshape(ref.shape).copy()
+            weight = eye["recess"] * (0.13 + 0.42 * fb.ramp((r - 0.56) / 0.76))
+            m += (_skin_surface(co, x, y) - m) * weight[:, :, None]
+            m /= np.maximum(np.linalg.norm(m, axis=2, keepdims=True), 1e-8)
+            n = m.reshape(-1, 3)
+            if not result:
+                # glTF colours are constant across morphs. Blend only at
+                # the stationary perimeter and preserve the measured lash.
+                rgb = _basis(x, y) @ co[:, 1:]
+                xy = np.stack(
+                    [160 + x * eye["pixels"], 160 - y * eye["pixels"]], axis=2
+                )
+                sampled = cv.remap(
+                    eye["surround"],
+                    xy.astype("f"),
+                    None,
+                    cv.INTER_LINEAR,
+                    borderMode=cv.BORDER_REPLICATE,
+                )
+                edge = fb.ramp((r - 0.63) / 0.7) * fb.ramp((p - 0.03) / 0.38)
+                rgb += edge[:, :, None] * np.clip(sampled - rgb, -26, 26)
+                lift = fb.ramp((-y - 0.12) / 0.85)[:, :, None]
+                rgb += lift * (8 + 0.08 * (np.mean(eye["skin"]) - rgb))
+                tint = _linear(np.clip(rgb, 0, 255)).reshape(-1, 3)
+                if upper:
+                    tint[: 3 * ref.shape[1]] = c[: 3 * ref.shape[1]]
+                c = c + eye["recess"] * (tint - c)
+        if not result and "crease_map" in eye:
+            # The independent lids conceal the original scan. Carry skin
+            # detail onto the exposed rim without copying the iris or lash.
+            x, y, _ = (ref / width).transpose(2, 0, 1)
+            uv = eye["source_center"] - eye["source_half_width"] * np.stack(
+                [x, y], axis=2
+            )
+            stroke = cv.remap(eye["crease_map"], uv.astype("f"), None, cv.INTER_LINEAR)
+            outward = x * np.sign(eye["center"][0])
+            edge = fb.ramp((outward - 0.94) / 0.26)
+            below = fb.ramp((-y - eye["half_height"] / width * 1.1) / 0.25)
+            support = np.maximum(edge, below) * fb.ramp((p - 0.08) / 0.19)
+            support *= fb.ramp((0.68 - y) / 0.22)
+            c = c * (1 - np.minimum(0.50, stroke * 1.65) * support).reshape(-1, 1)
+        result.append((pos.reshape(-1, 3), n, c, tri))
+    return result
 
 
 def locate(
@@ -273,6 +420,11 @@ def locate(
         )
         recess = (local_depth - eye["center"][2]) * scale / width
         eye["temple_depth"] = float(np.median(recess[side])) if side.any() else 0.0
+        eye["skin_fit"] = None
+        if eye["stylized"]:
+            eye["skin_fit"] = fit_skin(
+                sx / width, -sy / width, recess, patch, eye["skin"], height / width
+            )
         eye["raised_lash"] = eye["stylized"] and raised_lash(
             patch,
             (local_depth - eye["center"][2]) * scale / width,
@@ -317,13 +469,23 @@ def locate(
         and not any(e["stylized"] for e in eyes)
     ):
         source_rgb = np.asarray(Image.open(source).convert("RGB"))
-        detail[:] = cheek_detail(source_rgb, eyes, points, normals, depth, scale)
+        creases, fine = _crease_map(source_rgb, eyes[0]["source_spacing"])
+        detail[:] = cheek_detail(
+            source_rgb, eyes, points, normals, depth, scale, crease_map=(creases, fine)
+        )
+        visible = creases * fb.ramp((fine - 90) / 48)
+        for eye in eyes:
+            eye["crease_map"] = visible
     if eyes[0]["stylized"] == eyes[1]["stylized"]:
         strength = float(
             fb.ramp((np.mean([e["temple_depth"] for e in eyes]) - 1.0) / 0.50)
         )
         for eye in eyes:
             eye["recess"] = strength
+    for eye in eyes:
+        if not eye.get("recess"):
+            eye["skin_fit"] = None
+        eye["fitted_skin"] = eye["skin_fit"] is not None
     return eyes
 
 
@@ -859,7 +1021,7 @@ def attach(doc, buf, eyes, origin, height, head):
             Rotation.from_euler("y", np.array(angles)[:, None], degrees=True).as_quat(),
             "VEC4",
         )
-        surround = eye.pop("surround")
+        surround = eye["surround"]
         face_normals = eye.pop("face_normals")
         contour, lash = eye.pop("contour"), eye.pop("lash")
         for upper in (True, False):
@@ -882,6 +1044,7 @@ def attach(doc, buf, eyes, origin, height, head):
                 )
                 for t in (0, 0.5, 1)
             ]
+            shapes = stabilize_lids(shapes, eye, upper, contour)
             node = part(
                 ("UpperLid." if upper else "LowerLid.") + side,
                 center,
@@ -918,6 +1081,10 @@ def attach(doc, buf, eyes, origin, height, head):
                 np.stack((values == 1, values == 2), axis=1).ravel(),
                 "SCALAR",
             )
+    for eye in eyes:
+        eye.pop("skin_fit", None)
+        eye.pop("crease_map", None)
+        eye.pop("surround", None)
     doc["buffers"][0]["byteLength"] = len(buf)
 
 

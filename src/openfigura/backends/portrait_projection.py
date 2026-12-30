@@ -45,17 +45,22 @@ def eye_contour(image, center, span):
     if s < 5 or x < 2*s or y < s or x+2*s > image.shape[1] or y+s > image.shape[0]:
         raise ValueError("Insufficient visible eye pixels")
     patch = image[y-s:y+s, x-2*s:x+2*s]
-    count, _, stats, centers = cv.connectedComponentsWithStats(
-        (patch.mean(axis=-1) < 80).astype(np.uint8))
-    if count < 2:
-        raise ValueError("Missing eye contour")
-    k = 1 + stats[1:, -1].argmax()
-    pos = centers[k] + [x-2*s, y-s]
-    w, h, area = stats[k, 2:]
-    if (not .43*span <= w <= 1.65*span or not 2 <= h <= span*.85
-            or area < 8 or np.linalg.norm(pos-center) > .5*w):
-        raise ValueError("Ambiguous eye contour")
-    return pos, np.array([w, h])
+    light = patch.mean(axis=-1)
+    # Dark complexion or baked lighting can connect the entire patch to
+    # the lash at a fixed cutoff. Search darker levels only on a miss.
+    for cutoff in (80, 50, 32, 18, 12):
+        count, _, stats, centers = cv.connectedComponentsWithStats(
+            (light < cutoff).astype(np.uint8))
+        if count < 2:
+            break
+        k = 1 + stats[1:, -1].argmax()
+        pos = centers[k] + [x-2*s, y-s]
+        u, v, w, h, area = stats[k]
+        if (.43*span <= w <= 1.65*span and 2 <= h <= span*.85
+                and area >= 8 and np.linalg.norm(pos-center) <= .5*w
+                and 0 < u < u+w < 4*s and 0 < v < v+h < 2*s):
+            return pos, np.array([w, h])
+    raise ValueError("Ambiguous eye contour")
 
 
 def _sample(photo, xy, warp):

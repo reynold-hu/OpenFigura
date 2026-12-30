@@ -275,3 +275,12 @@ after/{young,senior}/motion.blend 可播放。原图取样、眼尾随眼睑运�
 generalization.mp4 是卷发女工、灰发男士的动画，左为旧版失败后留下的 base.glb，
 右为新版。男士额外走了肖像投射，女工该步骤失败，保留原始 GLB 继续。四例
 均 needs_review。闭眼上缘、太阳穴和深肤色眼睑色差仍明显。自动化保持关闭。
+
+## eye-source-04
+
+本轮只看 `.local/runs/eye-source-04/final/` 和批次根的 report.json。
+批次根的 after/ 是发现眼尾闭合缺口的中间候选，保留作反例。比较基线是
+239974e。四例复用已生成的不同角色，卷发人物额外重跑原图投射。
+看 blink.mp4 和 transfer.mp4，左为基线、右为新候选。四例均 needs_review。
+下一步优先解决卷发人物太阳穴的硬边和小满上眼窝的圆弧，不应继续简单加深
+眼下细纹。需要独立闭眼参考和不同光照的盲测。自动化保持关闭。
