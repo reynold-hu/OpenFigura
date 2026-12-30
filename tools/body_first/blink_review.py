@@ -18,7 +18,14 @@ parser.add_argument(
     action="store_true",
     help="Test closure and temple shading under a single key",
 )
+parser.add_argument(
+    "--both-sides",
+    action="store_true",
+    help="Repeat each side-light pose with the key mirrored across the character",
+)
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+if args.both_sides and not args.side_light:
+    parser.error("--both-sides requires --side-light")
 out = args.out.resolve()
 scene = bpy.context.scene
 cam = scene.camera
@@ -69,9 +76,15 @@ for frame in frames:
     cam.data.ortho_scale = separation * 3.65
     cam.location = center + Vector((-2.6 if frame == 72 else 0, 4, 0))
     cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
-    if args.side_light:
-        key.location = center + Vector((2.5 if frame == 23 else -3, 2.3, 1.5)) * height
-        key.rotation_euler = (center - key.location).to_track_quat("-Z", "Y").to_euler()
-    prefix = "light" if args.side_light else "eye"
-    scene.render.filepath = str(out / f"{prefix}-{frame}.png")
-    bpy.ops.render.render(write_still=True)
+    directions = (1, -1) if args.both_sides else (1,)
+    for direction in directions:
+        prefix = "eye"
+        if args.side_light:
+            x = 2.5 if frame == 23 else -3
+            key.location = center + Vector((direction * x, 2.3, 1.5)) * height
+            key.rotation_euler = (
+                (center - key.location).to_track_quat("-Z", "Y").to_euler()
+            )
+            prefix = "light" if direction == 1 else "reverse"
+        scene.render.filepath = str(out / f"{prefix}-{frame}.png")
+        bpy.ops.render.render(write_still=True)

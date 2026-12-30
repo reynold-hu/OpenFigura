@@ -3130,3 +3130,19 @@ reference art or replace the golden baselines.
   aperture/final/suite.log. See aperture/assemble.log for the 126-frame
   FFmpeg decode and probe of the 5.25 s studio comparison, 42 consecutive
   Blender frames at 24 fps followed by a half-speed replay.
+
+## eye-source-07 · Matched reverse lighting
+
+Batch N is `.local/runs/eye-source-07`. `bash "$N/run.sh"` used Blender
+5.2.2 with blink_review.py --side-light --both-sides on the previously
+verified eye-source-05/guarded and eye-source-06/aperture scenes for
+young and maker. No model changes. `.venv/bin/python "$N/measure.py"`
+checked the four saved scene hashes and 16 renders. The eight original
+directions reproduced the previous RGB arrays exactly. See report.json
+and reverse-23.png, reverse-72.png. The fixed-mask p95 gradient in
+reverse lighting changed from 8.631 to 6.084 on young's closed upper
+socket and 6.671 to 5.099 on maker's lower lid. Oblique temple p95
+was 2.828 in both. The inner corner still has a hard edge. Visual
+approval remains pending. Using --both-sides alone returned exit 2
+without creating an output directory (negative.log).
+`.venv/bin/python -m pytest tests -q` passed 815 tests (tests.log).

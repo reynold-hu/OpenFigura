@@ -345,3 +345,10 @@ reveal a socket that hides the iris. Check the per-view counts as well.
 Identical counts do not guarantee identical appearance. The check assumes
 the OpenFigura translation-only bind hierarchy and separate lid meshes.
 It does not evaluate animation between targets, body morphs or materials.
+
+For opposite key directions at the same pose, add `--both-sides` to the
+`--side-light` invocation. The extra files are `reverse-23.png` and
+`reverse-72.png`. Each pair keeps the camera, pose, light power, height
+and distance constant and changes the sign of the key's X offset.
+Compare the closed upper arc, inner corners and lower lid under both
+directions. Frame 72 gives a separate oblique check.
