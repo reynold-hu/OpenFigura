@@ -639,3 +639,88 @@ def test_forehead_detail_is_source_bound_and_excludes_grey_hair():
     assert 0.5 < sample() < 1
     rgb[39:42, 80:120] = [160, 160, 160]
     assert sample() == 1
+
+
+def test_detect_iris_cores_under_wide_connected_lashes():
+    cv = pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import eye_pair
+
+    rgb = np.full((1024, 1024, 3), 190, np.uint8)
+    for x in [340, 670]:
+        cv.ellipse(rgb, (x, 610), (36, 44), 0, 0, 360, (12, 12, 12), -1)
+        cv.rectangle(rgb, (x - 95, 560), (x + 95, 594), (12, 12, 12), -1)
+    detection = {}
+    pair = eye_pair(rgb, detection=detection)
+    assert detection == {"joined_lash": True}
+    assert np.allclose([c[0] for c, w, h in pair], [340, 670], atol=2)
+    # Another plausible core makes the fallback unsafe.
+    cv.circle(rgb, (807, 600), 35, (12, 12, 12), -1)
+    with pytest.raises(ValueError):
+        eye_pair(rgb)
+
+
+def test_static_lash_mask_excludes_brow_and_opposite_side():
+    pytest.importorskip("cv2")
+    from openfigura.backends.socket_shading import _lash_texels
+
+    points = np.array(
+        [
+            [1.6, 0.45, 0],
+            [-1.6, 0.45, 0],
+            [0, 1.35, 0],
+            [0, -0.98, 0.2],
+            [0, 0, 3],
+            [1.5, 0, 0],
+        ]
+    )
+    rgb = np.zeros((6, 3))
+    skin = [189, 133, 110]
+    rgb[-1] = skin
+    assert _lash_texels(points, rgb, skin, 1, 0.85).tolist() == [
+        True,
+        False,
+        False,
+        True,
+        False,
+        False,
+    ]
+
+
+def test_lash_repair_protects_shared_uv_and_source_bytes():
+    pytest.importorskip("cv2")
+    from openfigura.backends.socket_shading import clean_lashes
+
+    eye = {
+        "center": [1, 0, 0],
+        "half_width": 1.0,
+        "half_height": 1.0,
+        "skin": [210, 150, 130],
+        "raised_lash": True,
+    }
+    xyz = np.array(
+        [[1.0, 0, 0], [2.0, 0, 0], [1.0, 1, 0], [5, 0, 0], [6, 0, 0], [5, 1, 0]]
+    )
+    uv = np.array([[0.1, 0.1], [0.4, 0.1], [0.1, 0.4]] * 2)
+    tri = np.arange(6).reshape(-1, 3)
+    tex = np.zeros((40, 40, 3), np.uint8)
+    assert clean_lashes(tex, xyz, tri, uv, [eye]) is None
+    eye["joined_lash"] = True
+    assert clean_lashes(tex, xyz, tri, uv, [eye]) is None
+    uv[3:] += 0.4
+    changed = clean_lashes(tex, xyz, tri, uv, [eye])
+    assert changed[6, 6].tolist() == eye["skin"]
+    assert not changed[22, 22].any()
+    assert not tex.any()
+
+
+def test_source_extent_preserves_full_contour_and_rejects_truly_wide_eyes():
+    pytest.importorskip("cv2")
+    from openfigura.backends.character_eyes import _source_extent
+
+    mask = np.ones((20, 40), bool)
+    assert _source_extent(mask, 4, 60) / 60 >= 0.29
+    mask[1:, :2] = mask[1:, -2:] = False
+    original = mask.copy()
+    assert _source_extent(mask, 4, 60) == 16
+    np.testing.assert_array_equal(mask, original)
+    assert _source_extent(mask, 4, 80) == 18

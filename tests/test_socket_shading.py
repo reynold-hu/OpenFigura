@@ -98,3 +98,20 @@ def test_shallow_transition_limits_normal_change_and_preserves_brow():
     assert 0 < np.linalg.norm(lids[0] - initial[0]) < 0.11
     assert 0 < np.linalg.norm(skin[0] - initial[0]) < 0.30
     np.testing.assert_allclose(_guard(initial, target, 1, lid=True), target)
+
+
+def test_brow_pigment_is_limited_to_mobile_skin_and_leaves_lash_intact():
+    from openfigura.backends.socket_shading import protect_lid_tone
+
+    skin = [210, 130, 90]
+    gray = (np.tile([110, 94, 82], (29 * 97, 1)) / 255) ** 2.2
+    before = gray.copy()
+    new = protect_lid_tone(gray, skin)
+    np.testing.assert_array_equal(before, gray)
+    np.testing.assert_array_equal(new[: 3 * 97], gray[: 3 * 97])
+    np.testing.assert_array_equal(new[21 * 97 :], gray[21 * 97 :])
+    np.testing.assert_array_equal(new[::97], gray[::97])
+    assert new[8 * 97 + 48, 0] > gray[8 * 97 + 48, 0]
+    for tone in ([170, 90, 50], [175, 150, 125], skin):
+        normal = (np.tile(tone, (29 * 97, 1)) / 255) ** 2.2
+        np.testing.assert_array_equal(normal, protect_lid_tone(normal, skin))

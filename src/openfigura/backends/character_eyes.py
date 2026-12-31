@@ -12,7 +12,7 @@ from openfigura.backends import fullbody as fb
 from openfigura.backends import socket_shading
 
 
-def eye_pair(rgb, kernel=27):
+def eye_pair(rgb, kernel=27, *, detection=None):
     y, x = np.indices(rgb.shape[:2])
     brightness = rgb.mean(2)
     skin = np.percentile(brightness[465:690, 267:757], 75)
@@ -61,7 +61,20 @@ def eye_pair(rgb, kernel=27):
         and 205 < b[0][0] - a[0][0] < 520
     ]
     if not pairs and kernel == 27:
-        return eye_pair(rgb, 15)
+        return eye_pair(rgb, 15, detection=detection)
+    if not pairs and kernel == 15:
+        # A thick lash can join the iris to the outline. Only accept a
+        # unique core that survives two larger openings at the same place.
+        # Ambiguous pairs at any stage must still fail closed.
+        core = eye_pair(rgb, 51)
+        check = eye_pair(rgb, 63)
+        if all(
+            np.linalg.norm(a - b) < 0.10 * min(w, h)
+            for (a, w, h), (b, _, _) in zip(core, check, strict=True)
+        ):
+            if detection is not None:
+                detection["joined_lash"] = True
+            return core
     if len(pairs) != 1:
         raise ValueError("Expected one visible pair of dark eye contours")
     return pairs[0]
@@ -378,7 +391,8 @@ def locate(
     field = np.zeros_like(rgb, dtype="f")
     if normals is not None:
         field[ok] = (normals[corners] * bary[ok, :, None]).sum(1)
-    pair = eye_pair(rgb)
+    detection = {}
+    pair = eye_pair(rgb, detection=detection)
     spacing = pair[1][0][0] - pair[0][0][0]
     refs = source_pair(source, spacing / scale, neck)
     if any(w / h >= 2 for _, w, h in pair) and any(
@@ -403,6 +417,7 @@ def locate(
         eyes.append(
             {
                 **ref,
+                **detection,
                 "center": [(c[0] - 512) / scale, 1 - c[1] / scale, float(z)],
                 "skin": np.median(skin.reshape(-1, 3), 0).tolist(),
                 "half_width": width / scale,
@@ -563,6 +578,18 @@ def lid_curves(block, cx, cy, half):
     return np.stack((top, lower, seam, thickness)) / (h * 0.5)
 
 
+def _source_extent(block, line, separation):
+    """Exclude wispy stroke tips from oversized sockets, keeping the full lash."""
+    half = (block.shape[1] - line) * 0.5
+    if half >= 0.29 * separation:
+        # Only trim the margins supported by less than a typical stroke.
+        # Do not shrink a genuinely wide eye to fit the ratio gate.
+        solid = np.flatnonzero(block.sum(0) >= line)
+        if len(solid):
+            half = (solid[-1] - solid[0] + 1 - line) * 0.5
+    return float(half)
+
+
 def source_pair(source, expected_spacing, neck):
     """Match the same full-length front view, measuring each eye independently."""
     rgba = np.asarray(Image.open(source).convert("RGBA"))
@@ -641,7 +668,7 @@ def source_pair(source, expected_spacing, neck):
             raise ValueError("Source eyes are clipped")
         core = block.sum(0) > 0.53 * h
         line = np.median(block.sum(0)[~core]) if (~core).any() else 1.0
-        half = (w - line) * 0.5
+        half = _source_extent(block, line, separation)
         if half <= 0:
             raise ValueError("Uncertain source lash width")
         contour = lid_curves(block, cx - x, cy - y, half)
@@ -951,6 +978,11 @@ def _lid_pair(eye, radius):
         shapes = stabilize_lids(shapes, eye, upper, contour)
         if eye.get("_field") is not None:
             shapes = socket_shading.shade_lids(shapes, eye, upper, eye["_field"])
+        if upper:
+            pos, normal, color, triangles = shapes[0]
+            protected = socket_shading.protect_lid_tone(color, eye["skin"])
+            eye["lid_tone_corrected"] = not np.array_equal(color, protected)
+            shapes[0] = (pos, normal, protected, triangles)
         lids.append(shapes)
     return lids
 
@@ -971,14 +1003,18 @@ def ease_sockets(vertices, triangles, eyes):
     from . import socket_depth
 
     for eye in eyes:
-        if "_depth" not in eye:
-            continue
         radius, center = _sphere(eye)
         lids = _lid_pair(eye, radius)
         eye["_lids"] = lids
-        eye["depth_eased"] = socket_depth.ease(
-            vertices, triangles, eye, lids, radius, center
+        if "_depth" in eye:
+            eye["depth_eased"] = socket_depth.ease(
+                vertices, triangles, eye, lids, radius, center
+            )
+        eye["inner_corner_eased"] = socket_depth.ease(
+            vertices, triangles, eye, lids, radius, center, medial=True
         )
+        if eye.get("static_lash_texels"):
+            eye["wing_eased"] = socket_depth.ease_wing(vertices, triangles, eye)
 
 
 def attach(doc, buf, eyes, origin, height, head):

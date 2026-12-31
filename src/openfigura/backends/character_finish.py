@@ -211,6 +211,30 @@ def finish(src, dest, m, reference=None):
         texture=texture,
     )
     info["eye_mode"] = "source" if anchors else "preserve"
+    replacement = None
+    if any(e.get("joined_lash") and e.get("raised_lash") for e in anchors):
+        import io
+
+        from PIL import Image
+
+        from openfigura._vendor import photo_paint as pp
+
+        from . import socket_shading
+
+        idx = pp.base_colour_image_index(doc)
+        image = doc["images"][idx]
+        view = doc["bufferViews"][image["bufferView"]]
+        start = view.get("byteOffset", 0)
+        raw = buf[start : start + view["byteLength"]]
+        cleaned = socket_shading.clean_lashes(
+            texture, v[rev], tri, data[:, 3:5], anchors
+        )
+        if cleaned is not None:
+            rgba = np.array(Image.open(io.BytesIO(raw)).convert("RGBA"))
+            rgba[:, :, :3] = cleaned
+            replacement = pp.encode_png(rgba)
+            image["mimeType"] = "image/png"
+            texture = cleaned
     eyes.sockets(v, anchors)
     info["eyes"] = anchors
     n = data[:, 5:8]
@@ -219,7 +243,7 @@ def finish(src, dest, m, reference=None):
         from . import socket_shading
 
         socket_shading.prepare(v[rev], tri, data[:, 3:5], n, texture, anchors)
-        eyes.ease_sockets(v, t, anchors)
+    eyes.ease_sockets(v, t, anchors)
     data[:, :3] = v[rev] * height + origin
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     j[wt == 0] = 0
@@ -252,7 +276,11 @@ def finish(src, dest, m, reference=None):
     for view in doc["bufferViews"]:
         start = view.get("byteOffset", 0)
         view["byteOffset"] = len(packed)
-        packed.extend(new[start : start + view["byteLength"]])
+        if replacement is not None and view is doc["bufferViews"][image["bufferView"]]:
+            packed.extend(replacement)
+            view["byteLength"] = len(replacement)
+        else:
+            packed.extend(new[start : start + view["byteLength"]])
         packed.extend(bytes(-len(packed) % 4))
     new = packed
     doc["buffers"][0]["byteLength"] = len(new)

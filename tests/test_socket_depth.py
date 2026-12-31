@@ -125,3 +125,43 @@ def test_guard_uses_each_measured_margin_and_preserves_the_open_eye():
     np.testing.assert_allclose(
         aperture_weight(y, [[(upper * 2,)], [(lower * 2,)]], 2.0), expected
     )
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_inner_corner_guard_oblique_and_mirrored(sign):
+    from openfigura.backends.socket_depth import _corner_weight
+
+    x = np.linspace(-1, 1, 97)
+    upper = np.column_stack((x, np.full(97, 0.4), x * 0))
+    lower = upper * [1, -1, 1]
+    offset = np.array([0.0, 0.0, 1.5])
+    points = np.array(
+        [[0.99 * sign, 0, 1.5], [1.5 * sign, 0, 1.5], [1.5 * sign, 0, 0.5]]
+    )
+    lids = [[(upper,)], [(lower,)]]
+    assert _corner_weight(points, lids, 1.0, offset, sign).tolist() == [0, 1, 0]
+    assert not _corner_weight(points, lids[:1] * 2, 1.0, offset, sign).any()
+
+
+def test_medial_support_stays_local():
+    from openfigura.backends.socket_depth import _medial_field
+
+    points = np.array([[-1, 0, 0.4], [0, 0, 0.4], [1, 0, 0.4], [1, 0, 3]])
+    depth = np.zeros((321, 321))
+    sample = _medial_field(depth, 1)(points)
+    assert sample[2] < 0
+    assert not sample[[0, 1, 3]].any()
+    depth.fill(np.nan)
+    assert not _medial_field(depth, 1)(points).any()
+
+
+def test_failed_wing_projection_never_commits(monkeypatch):
+    from openfigura.backends import socket_depth as d
+
+    eye = {"center": [0.01, 0, 0], "half_width": 1.0, "half_height": 0.85}
+    v = np.array([[1.1, 0.2, 0.0], [1.6, 0.2, 0.0], [1.5, 0.55, 0.0]])
+    orig = v.copy()
+    tri = np.array([[0, 1, 2]])
+    monkeypatch.setattr(d, "_safe", lambda *args: False)
+    assert not d.ease_wing(v, tri, eye)
+    np.testing.assert_array_equal(v, orig)

@@ -3146,3 +3146,66 @@ was 2.828 in both. The inner corner still has a hard edge. Visual
 approval remains pending. Using --both-sides alone returned exit 2
 without creating an output directory (negative.log).
 `.venv/bin/python -m pytest tests -q` passed 815 tests (tests.log).
+
+### 2026-12-31 · eye-source-08 · source-mode blink review
+
+Manual local run from 37acf5f, recorded under `.local/runs/eye-source-08/`.
+The user disabled scheduled sync. No automation or remote update in this run.
+The fullbody finish worker now samples the post-pass scan and lids at
+the inner corner, guards the measured opening from three directions,
+and bounds the depth update. It also checks for joined lashes, narrow
+stroke tips and eyebrow colour carried onto moving skin. Details and
+limitations are in `docs/fullbody-preview.md`.
+
+- `bash "$N/generate.sh" pilot` and `bash "$N/generate.sh" gardener`
+  (N is the batch root) used the local Pixal runtime, 1024 resolution,
+  4096 max tokens and a 2048 atlas. Runtime was 677.03 and 898.10 s.
+  Inputs are two new synthetic adult portraits in full-body front view.
+  Four older cases used verified task copies. No hand-edited animation.
+- `openfigura fullbody "$N/source/$k" --artifact "$artifact" --finish`
+  used model.glb for young, pilot and gardener, model-refined.glb for
+  maker, senior and mentor. See final/*-result.json for the four older
+  characters and final/{pilot,gardener}-clean.json for the two new ones.
+  The two new *-result files are intermediate versions. Do not select
+  them by timestamp. The matching final motion files are under final/after
+  for the original four and final/cleaned for the new pair.
+- The original release rejected pilot (eye contours) and gardener
+  (proportions). See before/*/result.json. Portrait refinement on pilot
+  separately rejected an ambiguous contour. Both comparison columns for
+  the new cases share the corrected measurements. The left column runs
+  the old finish code with only the required detection changes
+  (before/*/core.json). The new characters informed the fixes. No blind
+  quality claim. The other four comparisons use the prior GLBs.
+- `python -m pytest tests -q` passed 824 tests (regression.log).
+  All six candidates returned needs_review, 121 sampled poses, 11 body
+  pairs, nine closure samples per model, no flagged body/eye collision
+  frames, max measured lid gap ratio below 5.5e-8. These checks do not
+  test every possible self intersection or guarantee a joined surface.
+- `bash "$N/side.sh"` runs blink_review.py with --side-light --both-sides
+  --blink-window on the two young review scenes. Frame 23 RGB matched
+  the individual key renders exactly. On the 480 px tracked crops,
+  p95 grayscale gradient magnitude in the fixed inner-corner region
+  (22 < abs(x-240) < 45, 234 <= y < 295) fell in 30/32 frames across
+  the two keys. At frame 23 it went from 6.519 to 5.590 and 7.018 to
+  5.580. See window.json. This is a local contrast proxy, sensitive to
+  skin detail and lash shape. In studio light senior went from 5.849
+  to 6.021. Do not interpret all the cases as improvements.
+- The rejected smoothing trial tex3 looked clean frontally but changed
+  winding on 519 pilot triangles. wing6 also failed (122). The bounded
+  candidate still shows a protrusion at the temple in profile. The
+  pronounced grey patch on gardener's closed lid improved. Upper socket
+  arcs, lower rim marks and scan quality remain open. No visual approval.
+- `report.json` checks matching inputs, binding hashes and animation
+  streams. Across the six exported comparisons, no changed triangles
+  reversed orientation in the tested endpoints, no lash margin moved
+  and no closed globe pixels appeared in the sampled visibility test.
+  Pilot gained up to 0.75% open area at oblique angles. The other five
+  had identical sampled counts. Pilot changed 19,375 atlas pixels
+  including padding. Alpha stayed intact. See reproduce.log for the
+  byte-identical final worker reruns on the first five models.
+- Each final GLB had zero validator errors and warnings. Godot imported
+  each 19-bone clip and detected nine blink frames. Review final/review.mp4
+  (458 decoded frames at 24 fps), final/reference.png and the per-case
+  Blender files. The four video sections show new roles, two keys on
+  young, stylized regressions and narrow-eye regressions. Left is the
+  comparison baseline. Replays hold frames without optical interpolation.

@@ -116,12 +116,24 @@ def _displacement(front, eye):
         * ramp((abs(y) - 0.26) / 0.54)
         * ramp((support - 0.25) / 0.30)
     )
-    field = np.stack([smooth - 0.09, mask], axis=-1).astype("f")
+    return _sampler(smooth - 0.09, mask)
+
+
+def _sampler(goal_depth, mask, *, medial=False):
+    field = np.stack([goal_depth, mask], axis=-1).astype("f")
 
     def sample(points):
         coords = (_HALF + points[:, :2] * [_SCALE, -_SCALE]).astype("f")
         goal, weight = cv.remap(field, coords[:, None], None, cv.INTER_LINEAR)[:, 0].T
         z = points[:, 2]
+        if medial:
+            return (
+                weight
+                * np.clip(goal - z, -0.65, 0.48)
+                * ramp((z + 0.88) / 0.35)
+                * ramp((2.7 - z) / 0.88)
+                * 0.76
+            )
         return (
             weight
             * np.clip(goal - z, -0.59, 0.48)
@@ -162,20 +174,70 @@ def aperture_weight(y, lids, width):
     return weight
 
 
-def ease(vertices, faces, eye, lids, radius, center):
+def _medial_field(front, inward):
+    """Match the two opposing surface slopes at the nose end of the lids."""
+    valid = np.isfinite(front) & (front > -0.78) & (front < 1.9)
+    support = gaussian_filter(valid.astype(float), 32)
+    smooth = gaussian_filter(np.where(valid, front, 0.0), 32) / np.maximum(
+        support, 1e-6
+    )
+    y, x = (np.indices(front.shape) - _HALF) / _SCALE
+    r = np.hypot(x, y)
+    mask = (
+        ramp((r - 0.56) / 0.49)
+        * ramp((2.03 - r) / 0.55)
+        * ramp((inward * x - 0.52) / 0.48)
+        * ramp((1.89 - inward * x) / 0.5)
+        * ramp((support - 0.25) / 0.30)
+    )
+    return _sampler(smooth - 0.06, mask, medial=True)
+
+
+def _corner_weight(points, lids, width, offset, inward):
+    """Protect the opening in front and oblique projections (X + Z tan yaw)."""
+    upper, lower = (layer[0][0][:97] / width + offset for layer in lids)
+    opened = upper[:, 1] - lower[:, 1] > 0.001
+    if not opened.any():
+        return np.zeros(len(points))
+    margins = np.concatenate((upper[opened], lower[opened]))
+    weight = np.ones(len(points))
+    slope = np.tan(np.deg2rad(32))
+    for tangent in (-slope, 0, slope):
+        edge = (inward * margins[:, 0] + tangent * margins[:, 2]).max()
+        distance = inward * points[:, 0] + tangent * points[:, 2] - edge
+        weight = np.minimum(weight, ramp((distance - 0.07) / 0.20))
+    return weight
+
+
+def ease(vertices, faces, eye, lids, radius, center, *, medial=False):
     """Commit a matched face/lid adjustment only if both layers pass."""
     width = eye["half_width"]
     offset = (center - eye["center"]) / width
     radius /= width
-    front = eye.pop("_depth")
+    xyz = (vertices - eye["center"]) / width
+    idx = np.flatnonzero((abs(xyz) < [2.2, 2.2, 3.6]).all(1))
+    if medial:
+        # The vertical socket pass can change the scan. Re-sample the
+        # geometry we actually have, including on narrow, unshaded eyes.
+        near = (abs(xyz) < [2.4, 2.4, 4]).all(1)
+        local = faces[near[faces].all(1)]
+        if not len(local):
+            return False
+        front = _lid_depth(xyz, local)
+    else:
+        front = eye.pop("_depth")
     for shapes in lids:
         pos, _, _, tri = shapes[-1]
         front = np.fmin(front, _lid_depth(pos / width + offset, np.asarray(tri)))
-    sample = _displacement(front, eye)
-    xyz = (vertices - eye["center"]) / width
-    idx = np.flatnonzero((abs(xyz) < [2.2, 2.2, 3.6]).all(1))
+    if medial:
+        inward = -np.sign(eye["center"][0])
+        sample = _medial_field(front, inward)
+        guard = _corner_weight(xyz[idx], lids, width, offset, inward)
+    else:
+        sample = _displacement(front, eye)
+        guard = aperture_weight(xyz[idx, 1], lids, width)
     delta = np.zeros(len(xyz))
-    delta[idx] = sample(xyz[idx]) * aperture_weight(xyz[idx, 1], lids, width)
+    delta[idx] = sample(xyz[idx]) * guard
     if not delta.any():
         return False
     delta = limit_depth(xyz, faces, delta)
@@ -212,4 +274,32 @@ def ease(vertices, faces, eye, lids, radius, center):
     vertices[moved, 2] = candidate[moved, 2]
     for pos, adjusted in pending:
         pos[:, 2] = adjusted[:, 2]
+    return True
+
+
+def ease_wing(vertices, faces, eye):
+    """Recess raised scan remnants without moving the independent eyelids."""
+    width = eye["half_width"]
+    xyz = (vertices - eye["center"]) / width
+    x, y, z = xyz.T
+    x = x * np.sign(eye["center"][0])
+    q = y * (width / eye["half_height"])
+    influence = (
+        ramp((x - 0.60) / 0.64)
+        * ramp((2.63 - x) / 0.40)
+        * ramp((q + 0.38) / 0.54)
+        * ramp((1.63 - q) / 0.45)
+        * ramp((z + 1.4) / 0.62)
+    )
+    delta = limit_depth(
+        xyz, faces, 0.94 * influence * np.maximum(0, 0.2 + 0.99 * x - z)
+    )
+    moved = delta != 0
+    if not moved.any():
+        return False
+    candidate = vertices.copy()
+    candidate[moved, 2] += width * delta[moved]
+    if not _safe(vertices, candidate, faces[moved[faces].any(axis=1)]):
+        return False
+    vertices[moved, 2] = candidate[moved, 2]
     return True

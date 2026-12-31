@@ -163,3 +163,107 @@ def shade_lids(shapes, eye, upper, field):
         fitted = _unit(_mix(normal, smooth, fade))
         result.append((pos, _guard(normal, fitted, recess, lid=True), color, triangles))
     return result
+
+
+def _lash_texels(points, rgb, skin, outward, aspect):
+    x, y, z = points.T
+    x = x * outward
+    y = y / aspect
+    # Iris and lateral strokes only. Protect the brow, nose and hair.
+    core = np.hypot(x / 1.4, np.where(y > 0, y / 1.05, y / 1.58)) < 1
+    wing = (x > 1.05) & (x < 2.40) & (y > -0.50) & (y < 1.25)
+    light = rgb.mean(axis=1)
+    skin_light = float(np.mean(skin))
+    return (
+        (core | wing)
+        & (z > -0.8)
+        & (z < 2.55)
+        & (light < min(126, skin_light * 0.82))
+        & (rgb.max(axis=1) < skin[0] * 0.90)
+    )
+
+
+def clean_lashes(texture, vertices, faces, uv, eyes):
+    """Resurface baked marks on the scan, never on a moving lash or iris."""
+    selected = [e for e in eyes if e.get("joined_lash") and e.get("raised_lash")]
+    if not selected or max(texture.shape[:2]) > 4096:
+        return None
+    result = texture.copy()
+    size = texture.shape[:2]
+    pixels = uv * size[::-1]
+    # Exclude all unrelated UV islands, including ones in the padding
+    # radius. Skip overlapping UVs instead of painting across body parts.
+    local = np.zeros(len(faces), bool)
+    for eye in selected:
+        xyz = (vertices - eye["center"]) / eye["half_width"]
+        near = (abs(xyz) < [2.6, 1.85, 2.85]).all(axis=1)
+        local |= near[faces].all(axis=1)
+    if not local.any():
+        return None
+    protected, weights = pp.rasterize(
+        pixels[faces[~local]], np.ones((int((~local).sum()), 3)), size
+    )
+    protected = protected >= 0
+    del weights
+    changed = False
+    for eye in selected:
+        width = eye["half_width"]
+        xyz = (vertices - eye["center"]) / width
+        near = (abs(xyz) < [2.6, 1.85, 2.85]).all(axis=1)
+        region = faces[near[faces].all(axis=1)]
+        if not len(region):
+            continue
+        ids, weights = pp.rasterize(pixels[region], 3 + xyz[region, 2], size)
+        i, j = np.nonzero((ids >= 0) & ~protected)
+        points = (xyz[region[ids[i, j]]] * weights[i, j, :, None]).sum(axis=1)
+        target = _lash_texels(
+            points,
+            texture[i, j],
+            eye["skin"],
+            np.sign(eye["center"][0]),
+            eye["half_height"] / width,
+        )
+        if not target.any():
+            continue
+        seed = np.zeros(size, "u1")
+        seed[i[target], j[target]] = 1
+        radius = max(1, min(4, round(min(size) / 680)))
+        kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
+        # Extend by a small gutter for texture filtering across chart edges.
+        dilated = cv.dilate(seed, kernel).astype(bool)
+        y, x = np.nonzero(dilated & ~protected)
+        rgb = texture[y, x]
+        alpha = ramp((np.mean(eye["skin"]) * 0.97 - rgb.mean(1)) / 30)
+        result[y, x] = np.rint(_mix(rgb, np.array(eye["skin"]), alpha))
+        eye["static_lash_texels"] = int(target.sum())
+        changed = True
+    return result if changed else None
+
+
+def protect_lid_tone(colors, skin):
+    """Limit desaturated brow pigment carried into a closing upper lid.
+
+    Leave all lash rows, the pinned perimeter and ordinary folds alone.
+    The colour stream is fixed across all glTF morphs.
+    """
+    rgb = np.clip(colors, 0, 1) ** (1 / 2.2) * 255
+    row, col = np.divmod(np.arange(len(rgb)), 97)
+    middle = (row >= 3) & (row <= 10) & (abs(col - 48) <= 10)
+    centre = np.median(rgb[middle], axis=0)
+    skin = np.asarray(skin, float)
+    # A dark lid alone is insufficient evidence. Require a loss of
+    # chroma relative to the cheek as well.
+    chroma = np.ptp(skin) - np.ptp(centre)
+    if chroma < 24 or skin.mean() - centre.mean() < 12:
+        return colors
+    weight = (
+        ramp((row - 2) / 2)
+        * ramp((21 - row) / 8)
+        * ramp((38 - abs(col - 48)) / 16)
+        * ramp((skin.mean() - rgb.mean(axis=1) - 3) / 18)
+        * ramp((np.ptp(skin) - np.ptp(rgb, axis=1) - 10) / 26)
+    )
+    result = colors.copy()
+    active = weight > 0
+    result[active] = (_mix(rgb[active], skin, weight[active] * 0.94) / 255) ** 2.2
+    return result

@@ -352,3 +352,45 @@ For opposite key directions at the same pose, add `--both-sides` to the
 and distance constant and changes the sign of the key's X offset.
 Compare the closed upper arc, inner corners and lower lid under both
 directions. Frame 72 gives a separate oblique check.
+
+### Diagnose a seam during a blink
+
+In source mode, check `finish.eyes[].inner_corner_eased` separately from
+`depth_eased`. Both narrow and tall eyes can use the inner corner pass.
+It measures the front surface again after the first pass, fits the scan
+and independent eyelids toward the same depth near the nose, and guards
+the measured opening from the front and at ±32°. The lash margin and
+pinned outer rows stay fixed. False means the proposed change had no
+support or failed geometry checks. A true result still needs a render.
+
+When thick outlines obscure the iris, two larger morphological openings
+must agree on a unique pair before the source check proceeds. For an
+oversized source contour the tool measures its width without thin tips,
+retains the stroke for the lid and still checks the original proportion
+limits. Inspect long lashes in profile. If the alternate detection
+(`joined_lash`) coincides with a raised wing (`raised_lash`), atlases up
+to 4096 pixels on either axis are eligible for local colour repair.
+`static_lash_texels` counts dark source texels before the filter gutter.
+The motion copy can have different base colour pixels. The original
+artifact and `base.glb` keep their textures. `wing_eased` records the
+separate, bounded depth adjustment. A raised lash fused into the face
+can still leave a bump, and local pigment or makeup can be lost.
+
+In the upper lid, the tool checks for abnormally dark, low-chroma
+samples relative to cheek skin. `lid_tone_corrected` records whether it
+changed the moving skin colours. The first three rows carry the source
+lash and stay untouched. Check actual makeup against the reference.
+
+Use two matching review scenes and fresh output paths to compare the
+same blink under lights from opposite sides.
+
+```sh
+blender -b --disable-autoexec "$OUT/motion.blend" --python-exit-code 1 \
+  -P tools/body_first/blink_review.py -- "$OUT/window" \
+  --side-light --both-sides --blink-window
+```
+
+This renders frames 16–31 with the camera following the eyes. Check
+the upper arc, inner corner, under-eye crease and outer wing through
+closure and reopening. Keep the separate frame 72 profile check.
+No image gradient or collision count constitutes visual approval.

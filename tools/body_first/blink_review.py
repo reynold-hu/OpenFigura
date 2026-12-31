@@ -23,9 +23,16 @@ parser.add_argument(
     action="store_true",
     help="Repeat each side-light pose with the key mirrored across the character",
 )
+parser.add_argument(
+    "--blink-window",
+    action="store_true",
+    help="Track frames 16 through 31 under fixed side light for animation review",
+)
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 if args.both_sides and not args.side_light:
     parser.error("--both-sides requires --side-light")
+if args.blink_window and not args.side_light:
+    parser.error("--blink-window requires --side-light")
 out = args.out.resolve()
 scene = bpy.context.scene
 cam = scene.camera
@@ -42,7 +49,7 @@ scene.render.resolution_x = scene.render.resolution_y = 480
 scene.render.resolution_percentage = 100
 frames = [*range(42), 72, 98]
 if args.side_light:
-    frames = [23, 72]
+    frames = range(16, 32) if args.blink_window else [23, 72]
     scene.cycles.samples = 8
     for obj in scene.objects:
         if obj.type == "LIGHT":
@@ -80,7 +87,7 @@ for frame in frames:
     for direction in directions:
         prefix = "eye"
         if args.side_light:
-            x = 2.5 if frame == 23 else -3
+            x = -3 if frame == 72 else 2.5
             key.location = center + Vector((direction * x, 2.3, 1.5)) * height
             key.rotation_euler = (
                 (center - key.location).to_track_quat("-Z", "Y").to_euler()
