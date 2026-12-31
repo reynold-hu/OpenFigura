@@ -318,3 +318,11 @@ reverse-72.png。复用了两版角色场景，未改模型。反向侧光仍能
 六例需要人工复核。飞行员侧面仍有凸起，小满硬光仍有眼窝圆边，
 银围巾的眼角指标略差。下一步需验证睫毛与面部的几何连接，防止
 补色掩盖形体错误。不要复用 tex3 或 wing6 的翻面网格。
+
+## eye-source-09
+
+上一轮 caa0ce0 已核对远端。新工具只在本地，见 docs/fullbody-preview.md。
+证据 .local/runs/eye-source-09/review/review.mp4 及同级 pilot 和 senior
+目录的 motion.blend、orbital-audit.json。外圈共享顶点，眼睑随主体形态键运动。
+仍有周围扫描面相互接触、强光色差、虹膜比例和眼下细纹问题，视觉未验收。
+原 GLB 未替换，游戏导出未验证，定时同步未开启。

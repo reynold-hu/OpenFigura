@@ -3209,3 +3209,44 @@ limitations are in `docs/fullbody-preview.md`.
   Blender files. The four video sections show new roles, two keys on
   young, stylized regressions and narrow-eye regressions. Left is the
   comparison baseline. Replays hold frames without optical interpolation.
+
+### 2026-12-31 · eye-source-09 · welded orbital Blender trial
+
+Prior eye-source-08 pushed as caa0ce0 and verified with git ls-remote.
+GitHub accepted the direct push with protected-branch bypass warnings.
+This manual follow-up remains local. No scheduled sync.
+
+- Prior inputs in N=.local/runs/eye-source-08, outputs in
+  X=.local/runs/eye-source-09. Run `bash "$X/build.sh" review` with
+  the repository environment (T=tools/body_first, N and X absolute).
+  This calls `python tools/body_first/orbital_retopology.py` on source/pilot
+  with final/pilot-clean.json and source/senior with final/senior-result.json.
+  It verifies motion and base hashes and writes a fresh .blend per case.
+  Existing directories are intentionally refused. See docs/fullbody-preview.md.
+- The first cut selected the wrong internal layer by size. The retained
+  cut uses the component nearest the measured eye. The initial planar
+  triangulation made duplicate faces. The new phase-ordered bridge uses
+  existing rim indices. BMesh welds local UV copies and creates body keys.
+  Hidden walls required a separate cut. a14 had globe contacts and a15
+  had wall self-crossings. Both remain diagnostic negatives only.
+- `bash "$X/audit.sh" review` ran orbital_audit.py on each reloaded scene.
+  See review/{pilot,senior}/orbital-audit.json and report.json. Shared
+  cut edges L/R were 90/95 and 67/70. All 121 evaluated samples per
+  character had zero flagged new patch or cavity intersections and zero
+  flipped lid triangles. Nine closed frames per character had zero gap.
+  Maximum lid edge ratios were 1.9761 and 1.4128 (rounded upward).
+  Nearby scan-only BVH contacts remain, peaks 146/255 and 113/140.
+  The count includes index splits. No global clean-mesh claim.
+- blink_review.py rendered 44 studio poses and four side-light frames
+  per case. Matched prior frontal renders from N, plus 16 fresh frames
+  per version and character in the oblique view. See X/angle.py,
+  compare.py and movie.py. FFmpeg decoded review/review.mp4, 218 frames
+  at 24 fps. Review frame 23, frame 72 and the opposite key renders.
+  Pilot's projecting wing is gone in the reviewed views. Eyelash taper,
+  iris scale and the older character's reduced wrinkles need art review.
+  Strong side light still reveals lower socket contrast. No GLB round trip.
+- `.venv/bin/python -m pytest tests -q` passed 830 tests (X/regression.log).
+  No new model, weights, vendor source or image generation. Reused existing
+  SciPy csgraph and Blender BMesh and BVHTree. The local libigl snapshot
+  documented in upstream-reuse.md expects connected indices and ICT's
+  fixed correspondence is unavailable for these scans. No upstream edits.

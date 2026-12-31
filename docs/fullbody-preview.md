@@ -394,3 +394,38 @@ This renders frames 16–31 with the camera following the eyes. Check
 the upper arc, inner corner, under-eye crease and outer wing through
 closure and reopening. Keep the separate frame 72 profile check.
 No image gradient or collision count constitutes visual approval.
+
+### Experimental connected-lid Blender review
+
+Use the character environment and Blender 5.2. Save the JSON returned
+by a successful source-mode `fullbody --finish` call. The task must still
+contain both original exports. Use a fresh directory for each review.
+
+```sh
+python tools/body_first/orbital_retopology.py "$TASK" "$RECORD" "$OUT"
+blender -b --factory-startup --disable-autoexec "$OUT/motion.blend" \
+  --python-exit-code 1 -P tools/body_first/orbital_audit.py
+blender -b --factory-startup --disable-autoexec "$OUT/motion.blend" \
+  --python-exit-code 1 -P tools/body_first/blink_review.py -- "$OUT/studio"
+```
+
+Keep L/R JSON and NPZ files with the scene. Inspect orbital-audit.json
+and the renders before using a result. A successful build only indicates
+a preview was saved. New structures include a triangulated annulus with
+a shared cut boundary, separate upper and lower free margins joined at
+the corners, and an inner socket wall. The two blink keys live on the
+skinned body. Use the Rim, Patch and Margin vertex groups in Edit Mode.
+The eyes retain their original gaze animation. To clear the inner wall,
+the experiment scales the globes to 95% for the joined-lash branch and
+79% otherwise, shifting their centres to keep the frontal pole. This
+can change apparent iris size and corner shape. Watch for thinner lashes,
+lost wrinkles and uneven rim shading. These profiles are experimental.
+
+The diagnostic assumes the original OpenFigura 19-bone clip and 97-column
+lid layout. It checks the shared edges by vertex index, then samples the
+evaluated Blender mesh at integer frames 0–120. It counts closed margin
+contact separately from non-adjacent intersections. Check scan_self too.
+It includes contacts among surrounding scan triangles, including possible
+contacts across UV splits. This local test does not certify the entire
+body, subframes or arbitrary animations. The output is a Blender scene.
+The original GLB, fullbody CLI/MCP contracts and game exports stay unchanged.
