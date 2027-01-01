@@ -394,7 +394,12 @@ def locate(
     detection = {}
     pair = eye_pair(rgb, detection=detection)
     spacing = pair[1][0][0] - pair[0][0][0]
-    refs = source_pair(source, spacing / scale, neck)
+    refs = source_pair(
+        source,
+        spacing / scale,
+        neck,
+        expected_rows=tuple(c[1] / scale for c, _, _ in reversed(pair)),
+    )
     if any(w / h >= 2 for _, w, h in pair) and any(
         r["source_half_height"] / r["source_half_width"] > 0.53 for r in refs
     ):
@@ -590,7 +595,7 @@ def _source_extent(block, line, separation):
     return float(half)
 
 
-def source_pair(source, expected_spacing, neck):
+def source_pair(source, expected_spacing, neck, *, expected_rows=None):
     """Match the same full-length front view, measuring each eye independently."""
     rgba = np.asarray(Image.open(source).convert("RGBA"))
     rgb = rgba[:, :, :3]
@@ -650,6 +655,17 @@ def source_pair(source, expected_spacing, neck):
         and 0.7 < a[2] / b[2] < 1.42
         and 0.65 < a[3] / b[3] < 1.55
     ]
+    # A heavy brow and a narrow eye can each form a bilateral pair.
+    # Resolve only when the projected scan independently supports both
+    # source rows within a fraction of one interocular distance.
+    if len(pairs) > 1 and expected_rows is not None:
+        predicted = rows.min() + height * np.asarray(expected_rows)
+        pairs = [
+            pair
+            for pair in pairs
+            if np.max(np.abs(np.array([c[1] for c in pair]) - predicted))
+            < 0.10 * estimate
+        ]
     if len(pairs) != 1:
         raise ValueError("Uncertain source eye pairing")
     left, right = pairs[0]

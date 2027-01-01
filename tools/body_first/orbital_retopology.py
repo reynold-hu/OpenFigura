@@ -6,7 +6,9 @@ import json
 import subprocess
 from pathlib import Path
 
+import cv2 as cv
 import numpy as np
+from PIL import Image
 from scipy.ndimage import gaussian_filter1d
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -15,6 +17,7 @@ from openfigura._vendor import photo_paint as pp
 from openfigura.backends import character_eyes as ce
 from openfigura.backends import character_finish as cf
 from openfigura.backends.fullbody import load, ramp, read
+from openfigura.core.ops.fullbody import Task, eye_reference
 
 
 def digest(path):
@@ -96,14 +99,19 @@ def conn(t):
 def cut(p, f, eye):
     wing = eye.get("joined_lash", False)
     ratio = eye["half_height"] / eye["half_width"]
+    # Include static raised lashes even if only one side was detected.
+    temple = (
+        2.62 if wing else 1.77 if ratio > 1 else 1.96 if eye.get("extended") else 1.37
+    )
     a = np.deg2rad(25 if wing else 20)
     X, Y, Z = p.T
     u = X * np.cos(a) + Z * np.sin(a)
     z = Z * np.cos(a) - X * np.sin(a)
     rad = np.hypot(
-        u / np.where(u > 0, 2.62 if wing else 1.37, 1.63), Y / (0.99 + 0.69 * ratio)
+        u / np.where(u > 0, temple, 1.63),
+        Y / (1.14 + 0.78 * ratio if ratio > 1 else 0.99 + 0.69 * ratio),
     )
-    rm = (rad < 1) & (z < 1.56) & (z > -1.75)
+    rm = (rad < 1) & (z < 1.56) & (z > (-0.84 if ratio > 1 else -1.75))
     removed = rm[f].any(1)
     if not removed.any() or removed.all():
         raise ValueError("Missing localized eye surface")
@@ -122,13 +130,33 @@ def cut(p, f, eye):
     i = idx[c == 1]
     l = a[i]
     r = b[i]
-    if (
-        not len(l)
-        or len(np.unique(l)) != len(l)
-        or len(np.unique(t)) - len(c) + len(t) != 1
-    ):
-        raise ValueError("Cut is not a disk")
+    if not len(l) or len(np.unique(l)) != len(l) or set(l) != set(r):
+        raise ValueError("Non-simple socket boundary")
+    # The orbital scan can be joined to the buried sheet by a tunnel.
+    # In the signed temple chart only the front-facing loop encloses the aperture clockwise.
+    sign = np.sign(eye["center"][0])
+    l, r = front_loop(l, r, np.column_stack((sign * u, Y)))
     return removed, l, r
+
+
+def front_loop(l, r, xy):
+    links = dict(zip(l, r, strict=True))
+    candidates = []
+    while links:
+        start = next(iter(links))
+        loop = [start]
+        while True:
+            cur = links.pop(loop[-1])
+            if cur == start:
+                break
+            loop.append(cur)
+        theta = np.arctan2(xy[loop, 1], xy[loop, 0])
+        winding = np.angle(np.exp(1j * (np.roll(theta, -1) - theta))).sum()
+        if np.isclose(winding, -2 * np.pi):
+            candidates.append(np.array(loop))
+    if len(candidates) != 1:
+        raise ValueError("No unique visible orbital boundary")
+    return candidates[0], np.roll(candidates[0], -1)
 
 
 def cycle(l, r):
@@ -143,12 +171,49 @@ def cycle(l, r):
     return order
 
 
+def source_detail(eye, points, creases):
+    # Material coordinates are fixed in the open pose. Don't reproject the
+    # pupil, lash or the lighting gradient onto the closing lid.
+    xy = points[:, :2]
+    px = eye["source_center"] - eye["source_half_width"] * xy
+    dark = cv.remap(creases, px.astype("f")[:, None], None, cv.INTER_LINEAR).ravel()
+    x, y = xy.T
+    lateral = ramp((x * np.sign(eye["center"][0]) - 0.96) / 0.23)
+    lower = ramp((-y - eye["half_height"] / eye["half_width"] * 1.07) / 0.2)
+    support = np.maximum(lateral, lower) * ramp((0.57 - y) / 0.24)
+    return np.minimum(0.4, 1.36 * dark) * support
+
+
 def prepare(src, r, out):
     doc, b, v, uv, f, eyes, h, o, head, tex = get(src, r)
+    ref = eye_reference(Task.open(src.parents[1]), r["source_sha256"])
+    if not ref or digest(ref) != r["eye_reference_sha256"]:
+        raise ValueError("Unverified eye detail reference")
+    with Image.open(ref) as image:
+        wrinkles, _ = ce._crease_map(
+            np.asarray(image.convert("RGB")), eyes[0]["source_spacing"]
+        )
+    # Undo the legacy socket displacement only where the scan is being rebuilt.
+    d0, b0 = load(src / "base.glb")
+    rest, _, _, rev, data, tri, _, _, _ = cf.sew(
+        *cf.streams(d0, b0, d0["meshes"][0]["primitives"][0]), r["binding"]["profile"]
+    )
+    if not np.array_equal(tri, f) or not np.array_equal(uv, data[:, 3:5]):
+        raise ValueError("Base and finished scan do not correspond")
+    base = rest[rev]
+    original = v
+    v = v.copy()
+    for eye in eyes:
+        if eye.get("joined_lash"):
+            continue
+        support = np.linalg.norm(v - eye["center"], axis=1) < eye["half_width"] * 3.6
+        v[support, 2] = base[support, 2]
     w, ix, inv = np.unique(v, axis=0, return_index=True, return_inverse=True)
     fi = inv.ravel()[f]
     used = np.zeros(len(f), bool)
+    extended = any(e.get("raised_lash") for e in eyes)
     for e, side in zip(eyes, "LR", strict=True):
+        e = dict(e, extended=extended)
         sign = np.sign(e["center"][0])
         width = e["half_width"]
         ratio = e["half_height"] / width
@@ -170,6 +235,8 @@ def prepare(src, r, out):
         )
         gap = poses[0, 0, :, 1] - poses[0, 1, :, 1]
         active = np.flatnonzero(gap > max(0.025, 0.045 * gap.max()))
+        if 0.58 < ratio < 1 and not e.get("joined_lash"):
+            active = np.flatnonzero(gap > 0.135 * gap.max())
         if len(active) < 12:
             raise ValueError("Missing aperture")
         lo, hi = active[0], active[-1]
@@ -185,11 +252,13 @@ def prepare(src, r, out):
             0.102 * gap.max() * np.sin(np.linspace(0, np.pi, hi - lo + 1))
         )
         poses[1, :, :, 1] = (poses[2, :, :, 1] + poses[0, :, :, 1]) * 0.5
+        if ratio > 1:
+            poses[2, :, :, 1] -= 0.08 * np.sin(np.linspace(0, np.pi, hi - lo + 1))
+            poses[1, :, :, 1] = 0.5 * (poses[0, :, :, 1] + poses[2, :, :, 1])
         m = hi - lo
         count = m * 2
         edge = np.concatenate((poses[:, 0], poses[:, 1, -2:0:-1]), axis=1)
         t = np.linspace(0, 2 * np.pi, count, endpoint=False)
-        # Taper motion near the two canthi.
 
         # Upper strip runs left to right, lower strip returns.
         extent = 1.50 if e.get("joined_lash") else 1.17
@@ -201,6 +270,12 @@ def prepare(src, r, out):
         )
         anchor = np.stack((ex, ey), axis=1)
 
+        if ratio > 1:
+            anchor[:, 0] = -1.43 * np.cos(t)
+            anchor[:, 1] = np.sin(t) * (1.89 - 0.08 * np.cos(t) ** 2)
+        elif ratio > 0.58 and not e.get("joined_lash"):
+            anchor[:, 1] *= 0.92
+            anchor[:, 0] *= 1.06
         # Smooth rim over arc length in a temple-aligned chart
         ang = np.deg2rad(25 if e.get("joined_lash") else 20)
         chart = np.c_[
@@ -263,7 +338,30 @@ def prepare(src, r, out):
                 * ramp((anchor[:, 0] * sign - 0.68) / 0.6)
                 * ramp((anchor[:, 1] - 0.52) / 0.6)
             )
+        if ratio > 1:
+            anchor[:, 1] *= np.where(np.sin(t) > 0, 0.90, 1.12)
+            anchor[:, 1] += np.where(np.sin(t) > 0, 0.1, -0.10) * np.sin(t) ** 2
         # Preserve brow and cheek skin. Mix only away from the eyelash.
+        attr = doc["meshes"][0]["primitives"][0]["attributes"].get("COLOR_0")
+        if attr is not None:
+            acc = doc["accessors"][attr]
+            if (
+                acc["componentType"] != 5121
+                or acc["type"] != "VEC4"
+                or not acc["normalized"]
+                or acc["count"] != len(v)
+            ):
+                raise ValueError("Unsupported detail layer")
+            gain = (
+                np.frombuffer(
+                    b,
+                    dtype="u1",
+                    count=len(v) * 4,
+                    offset=doc["bufferViews"][acc["bufferView"]]["byteOffset"],
+                ).reshape(-1, 4)[:, :3]
+                / 255.0
+            )
+            rimc = rimc * gain[ix[order]] ** (1 / 2.2)
         tone = interp(rimc, 1.2)
         skin = np.array(e["skin"])
         node = next(m for m in doc["nodes"] if m.get("name") == "UpperLid." + side)
@@ -276,9 +374,6 @@ def prepare(src, r, out):
         if e.get("joined_lash"):
             target[:, 2] = np.minimum(target[:, 2], 0.94)
             anchor[:, 0] = np.clip(anchor[:, 0], -1.46, 1.46)
-        if not e.get("joined_lash"):
-            radius *= 0.79
-            cz -= 0.21 * 1.64
 
         # limit pigmentation from brow and hair
         tone = np.clip(tone, skin - 19, skin + 20)
@@ -289,10 +384,8 @@ def prepare(src, r, out):
         color = []
         faces = []
         # Preserve the aperture at the corners, tapering the wedge.
-        if e.get("joined_lash"):
+        if e.get("joined_lash") or ratio > 0.58:
             edge[:, :, 1] = gaussian_filter1d(edge[:, :, 1], 1.9, axis=1, mode="wrap")
-            radius *= 0.95
-            cz -= 0.05 * 1.53
         strength = ramp((abs(np.cos(t)) - 0.84) / 0.16)
         edge[:, :, 1] += (edge[2, :, 1] - edge[:, :, 1]) * strength * 0.8
         corner = np.where(np.cos(t) > 0, edge[2, 0, 1], edge[2, m, 1])
@@ -302,6 +395,21 @@ def prepare(src, r, out):
         )
         # Do not let an irregular endpoint tilt the strip through itself.
         edge[:, :, [2]] = gaussian_filter1d(edge[:, :, [2]], 2.5, axis=1, mode="wrap")
+        # Transport the outer canthus and its neighboring rows together.
+        if ratio > 1:
+            lateral = edge[0, :, 0] * sign
+            # Restore the corner lift lost in easing, bounded by the measured
+            # reference lid. Never widen beyond the measured source span.
+            lift = ramp((lateral - 0.16) / 0.93)
+            residual = max(0.0, 2.0 - np.ptp(lateral))
+            reference = lid(doc, b, side, h, o, head, e, True, None)[lo : hi + 1]
+            outer = int(np.argmax(reference[:, 0] * sign))
+            rise = np.clip(reference[outer, 1] - edge[0, outer, 1], 0.0, 0.27)
+            edge[:, :, 1] += rise * lift
+            anchor[:, 1] += rise * lift
+            spread = residual * (0.48 * lift - 0.27 * ramp((-lateral - 0.14) / 0.65))
+            edge[:, :, 0] += sign * spread
+            anchor[:, 0] += sign * spread
         for i in range(layers + 1):
             a = i / layers
             xy = edge[:, :, :2] * (1 - a) + a * anchor
@@ -315,6 +423,13 @@ def prepare(src, r, out):
             if e.get("joined_lash"):
                 z -= 0.17 * a * ramp((xy[:, :, 1] - 0.72) / 0.45)
             rr = (xy * xy).sum(2)
+            if ratio > 1:
+                z = (
+                    -0.105
+                    + (0.63 * target[:, 2] + 0.105) * a
+                    - 0.17 * np.sin(a * np.pi)
+                )
+                z = np.broadcast_to(z, rr.shape)
             stop = cz - np.sqrt(np.maximum((radius + 0.048) ** 2 - rr, 0))
             z = np.minimum(z, stop)
             z = gaussian_filter1d(z, 1.05, axis=1, mode="wrap")
@@ -322,10 +437,13 @@ def prepare(src, r, out):
                 z[2, m + 1 :] = z[2, m - 1 : 0 : -1]
             z = np.minimum(z, stop)
             pos.append(np.dstack((xy, z)))
-            col = (skin + (tone - skin) * ramp((a - 0.15) / 0.85)) / 255.0
-            col = col**2.2
-            if i < 3:
-                col[: m + 1] += ([1.0, 0.82, 0.08][i]) * (lash - col[: m + 1])
+            col = ce._linear(skin + (tone - skin) * ramp((a - 0.15) / 0.85))
+            if ratio > 1:
+                line = ramp((0.244 - a) / 0.14) * ramp((lateral[: m + 1] + 0.97) / 0.42)
+                col[: m + 1] += line[:, None] * (lash - col[: m + 1])
+            elif i < 3:
+                density = (1.0, 0.82, 0.08)
+                col[: m + 1] += density[i] * (lash - col[: m + 1])
             color.append(col)
             if i:
                 for j in range(count):
@@ -340,6 +458,8 @@ def prepare(src, r, out):
         faces = np.vstack([faces, ids[stitch]])
         pts = np.concatenate(pos, axis=1)
         col = np.vstack(color + [np.clip(rimc / 255, 0, 1) ** 2.2])
+        detail = source_detail(e, pts[0], wrinkles)
+        col[: len(detail)] *= 1 - detail[:, None]
         pts[2, m + 1 : 2 * m] = pts[2, m - 1 : 0 : -1]
         # choose diagonals that retain orientation across both targets
         for j in range(0, 2 * layers * count, 2):
@@ -359,15 +479,15 @@ def prepare(src, r, out):
         # Cut the buried sheet separately. Keep the outer scan shell.
         q = fi[~rm]
         inside = np.linalg.norm(plane - [0, 0, cz], axis=1) < radius + (
-            0.49 if e.get("joined_lash") else 0.29
+            0.49 if e.get("joined_lash") else (0.075 if ratio > 1 else 0.21)
         )
+        if ratio > 1:
+            inside &= plane[:, 2] > 0.43
         tri = q[inside[q].any(1)]
         labels = conn(tri)
         contact = np.unique(labels[np.isin(tri, order).any(1)])
         hidden = np.unique(tri[~np.isin(labels, contact)])
-        internal = np.isin(fi, hidden).any(1)
-        if not internal.any():
-            raise ValueError("No separate orbital interior")
+        internal = np.isin(fi, hidden).any(1) & ~rm
 
         def border(mask):
             a, b = edges(fi[mask])
@@ -384,13 +504,15 @@ def prepare(src, r, out):
             groups, adjacent[adjacent != np.bincount(groups).argmax()]
         )
         for _ in range(8):
-            start, end = border(internal)
+            start, end = border(internal | rm)
+            retain = ~np.isin(start, order)
+            start, end = start[retain], end[retain]
             ids, c = np.unique(start, return_counts=True)
             if not len(c):
                 raise ValueError("No cavity boundary")
             if c.max() == 1:
                 break
-            internal |= np.isin(fi, ids[c > 1]).any(1)
+            internal |= np.isin(fi, ids[c > 1]).any(1) & ~rm
         if (
             c.max() != 1
             or set(start) != set(end)
@@ -402,24 +524,31 @@ def prepare(src, r, out):
         if (np.abs(plane[np.unique(fi[rm | internal])]) > [4, 4, 5]).any():
             raise ValueError("Cut extends outside orbit")
         choose = np.flatnonzero(np.isin(inv, start))
+        dist = np.linalg.norm(plane - [0, 0, cz], axis=1)
         band = np.array(order)
         for _ in range(5):
             band = np.unique(fi[np.isin(fi, band).any(1)])
         centre = ball * h + o
         np.savez(
             out / (side + ".npz"),
+            restore=np.flatnonzero(np.abs(v[:, 2] - original[:, 2]) > 1e-7),
+            depth=-(v[:, 2] * h + o[2]),
             centre=centre[[0, 2, 1]] * [1, -1, 1],
             width=width * h,
             hidden=choose,
             inside=ix[np.c_[start, end]],
             remove=np.flatnonzero(rm | internal),
             rim=ix[order],
-            scale=radius / (ce._sphere(e)[0] / width),
+            wing=bool(e.get("joined_lash")),
+            radius=radius * width * h,
+            detail=detail,
             co=points[:, :, [0, 2, 1]] * [1, -1, 1],
             faces=faces,
             colors=col,
             m=m,
-            merge=np.flatnonzero(np.isin(inv, band)),
+            merge=np.flatnonzero(
+                np.isin(inv, band) | (dist[inv.ravel()] < radius * 2.65)
+            ),
         )
 
 
@@ -433,7 +562,10 @@ def main():
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     prepare(src, r, out)
-    if digest(src / "motion.glb") != r["motion_sha256"]:
+    if (
+        digest(src / "base.glb") != r["baseline_sha256"]
+        or digest(src / "motion.glb") != r["motion_sha256"]
+    ):
         raise ValueError("Motion changed")
     worker = Path(__file__).with_name("orbital_blender.py")
     with (out / "build.log").open("x") as log:
@@ -465,6 +597,9 @@ def main():
                 "visual_approval": "pending",
                 "status": "experimental",
                 "worker": digest(worker),
+                "strain": digest(worker.with_name("orbital_strain.py")),
+                "eye_reference": r["eye_reference_sha256"],
+                "baseline": r["baseline_sha256"],
                 "prepare": digest(Path(__file__)),
             },
             indent=2,

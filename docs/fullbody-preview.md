@@ -415,17 +415,24 @@ a preview was saved. New structures include a triangulated annulus with
 a shared cut boundary, separate upper and lower free margins joined at
 the corners, and an inner socket wall. The two blink keys live on the
 skinned body. Use the Rim, Patch and Margin vertex groups in Edit Mode.
-The eyes retain their original gaze animation. To clear the inner wall,
-the experiment scales the globes to 95% for the joined-lash branch and
-79% otherwise, shifting their centres to keep the frontal pole. This
-can change apparent iris size and corner shape. Watch for thinner lashes,
-lost wrinkles and uneven rim shading. These profiles are experimental.
+The worker leaves the source globes and gaze animation in place. It
+checks unit scale and reports source and measured radii in L.json and
+R.json. The preview requires the task's original, ledger-bound eye
+reference. The scan must match the baseline UV and triangle streams.
+The tool restores local scan depth, welds coincident UV copies with
+matching weights, and moves the socket wall around the globes. Edge
+relaxation keeps the open shape and the closing margins fixed. Source
+skin microcontrast follows the open surface during the blink. Inspect
+the original beside the renders. A matching globe radius does not
+guarantee the apparent aperture, iris visibility, or wrinkles match.
 
 The diagnostic assumes the original OpenFigura 19-bone clip and 97-column
-lid layout. It checks the shared edges by vertex index, then samples the
-evaluated Blender mesh at integer frames 0–120. It counts closed margin
-contact separately from non-adjacent intersections. Check scan_self too.
-It includes contacts among surrounding scan triangles, including possible
-contacts across UV splits. This local test does not certify the entire
-body, subframes or arbitrary animations. The output is a Blender scene.
-The original GLB, fullbody CLI/MCP contracts and game exports stay unchanged.
+lid layout. It checks shared edges by vertex index, then samples the
+evaluated mesh at integer frames 0–120. Check every intersection field,
+including scan_self, the peak edge ratio, flips and closed_gap. At full
+closure, the two corresponding margins intentionally meet. Nearby
+opposite-lid contacts of this type are recorded separately under
+opposite_margin_contacts. Inspect both side lights and frame 72.
+A local pass cannot certify the entire body, subframes or other clips.
+The output is an experimental Blender scene. The source GLB stays intact.
+The fullbody CLI/MCP does not automatically promote the scene to an export.

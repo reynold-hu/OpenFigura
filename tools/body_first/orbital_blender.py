@@ -10,6 +10,9 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from orbital_strain import relax
+
 OUT = Path(sys.argv[-1])
 SOURCE = Path(sys.argv[-2])
 bpy.ops.object.select_all(action="SELECT")
@@ -31,6 +34,8 @@ for side in "LR":
     with np.load(out / (side + ".npz")) as src:
         cfg = dict(src)
         records.append(cfg)
+        for i in cfg["restore"]:
+            orig[i].co.y = cfg["depth"][i]
         cfg["old"] = [bm.faces[int(i)] for i in cfg["remove"]]
         cfg["border"] = [orig[i] for i in cfg["rim"]]
         cfg["coords"] = [tuple(v.co) for v in cfg["border"]]
@@ -41,7 +46,16 @@ for cfg in records:
     verts = [
         orig[i] for i in np.union1d(cfg["merge"], cfg["hidden"]) if orig[i].is_valid
     ]
-    targets = {tuple(v.co): v for v in verts}
+    deform_layer = bm.verts.layers.deform.active
+    targets = {}
+    for v in verts:
+        ident = tuple(v.co)
+        if ident in targets and dict(v[deform_layer].items()) != dict(
+            targets[ident][deform_layer].items()
+        ):
+            raise ValueError("Conflicting skin weights at socket weld")
+        targets[ident] = v
+    cfg["surrounding"] = list(targets.values())
     bmesh.ops.weld_verts(
         bm,
         targetmap={v: targets[tuple(v.co)] for v in verts if v != targets[tuple(v.co)]},
@@ -65,6 +79,75 @@ bsdf.inputs["Roughness"].default_value = 0.76
 mesh.materials.append(mat)
 deform = bm.verts.layers.deform.verify()
 tint = bm.loops.layers.float_color.new("Orbit")
+
+
+def untangle(cfg):
+    """Relax only triangles involved in nonadjacent intersections near the socket.
+
+    The margin, welded rim, and sphere are fixed. Search locally and keep
+    only improvements. A remaining hit must still fail the independent audit.
+    """
+    center = Vector(cfg["centre"])
+    radius = float(cfg["radius"])
+    fixed = set(cfg["ring"] + cfg["verts"])
+    base = {
+        v
+        for v in cfg["surrounding"]
+        if v.is_valid and (v.co - center).length < radius * 2.45
+    }
+    region = list({f for v in base | fixed | set(cfg["caps"]) for f in v.link_faces})
+    points = list({v for f in region for v in f.verts})
+    idx = {v: i for i, v in enumerate(points)}
+    tri = [tuple(idx[v] for v in f.verts) for f in region]
+
+    def intersections():
+        tree = BVHTree.FromPolygons([v.co for v in points], tri, all_triangles=True)
+        return [
+            (i, j)
+            for i, j in tree.overlap(tree)
+            if i < j and not set(tri[i]).intersection(tri[j])
+        ]
+
+    hits = intersections()
+    start = len(hits)
+    for _ in range(18):
+        if not hits:
+            break
+        active = {
+            v for pair in hits for i in pair for v in region[i].verts if v not in fixed
+        }
+        origin = {v: v.co.copy() for v in active}
+        best = origin
+        before = len(hits)
+        for level in (1, 2):
+            for factor in (0.45, 0.82):
+                for v, co in origin.items():
+                    v.co = co
+                for _pass in range(level):
+                    dest = {}
+                    for v in active:
+                        mean = sum(
+                            (e.other_vert(v).co for e in v.link_edges), v.co * 0
+                        ) / len(v.link_edges)
+                        q = v.co.lerp(mean, factor)
+                        if (q - center).length < radius * 1.035:
+                            q = center + (q - center).normalized() * radius * 1.035
+                        dest[v] = q
+                    for v, q in dest.items():
+                        v.co = q
+                trial = intersections()
+                if len(trial) < len(hits):
+                    hits = trial
+                    best = dest
+                if not hits:
+                    break
+            if not hits:
+                break
+        for v, co in best.items():
+            v.co = co
+        if len(hits) == before:
+            break
+    print("untangle", start, len(hits), flush=True)
 
 
 def test_cap(loop, faces):
@@ -106,7 +189,8 @@ for side, cfg in zip("LR", records, strict=True):
             l[tint] = [*cfg["colors"][lookup[l.vert]], 1.0]
     shell = set(cfg["ring"])
     zone = set(shell)
-    for _ in range(3):
+    weights = dict.fromkeys(zone, 1.0)
+    for depth in range(6):
         zone.update(
             [
                 e.other_vert(v)
@@ -115,11 +199,15 @@ for side, cfg in zip("LR", records, strict=True):
                 if e.other_vert(v) not in lookup
             ]
         )
-    wing = cfg["scale"] > 0.90
+        for v in zone:
+            weights.setdefault(v, 0.5 + 0.5 * np.cos(np.pi * (depth + 1) / 6))
+    cfg["zone"] = list(zone)
+    cfg["influence"] = [weights[v] for v in cfg["zone"]]
+    wing = bool(cfg["wing"])
     for _ in range(21 if wing else 11):
         dest = {}
         for v in zone:
-            if not v.is_manifold:
+            if not v.is_manifold or weights[v] < 0.5:
                 continue
             avg = sum((e.other_vert(v).co for e in v.link_edges), v.co * 0) / len(
                 v.link_edges
@@ -127,6 +215,25 @@ for side, cfg in zip("LR", records, strict=True):
             dest[v] = v.co.lerp(avg, 0.52 if v in shell else (0.32 if wing else 0.19))
         for v, co in dest.items():
             v.co = co
+    # Displace the local skin along the ray away from the original sphere,
+    # blending to zero over the next few rings. Never transform the eyeball.
+    center = Vector(cfg["centre"])
+    radius = float(cfg["radius"])
+    # Strictly increasing in the radius. Preserve layer order, including
+    # both sides of thin hair that touches the orbit.
+    neighborhood = [v for v in cfg["surrounding"] if v.is_valid]
+    inner = min((v.co - center).length / radius for v in neighborhood)
+    if inner < 1.035:
+        limit = 1.30
+        gain = (limit - 1.045) / (limit - inner)
+        for v in neighborhood:
+            ray = v.co - center
+            radial = ray.length / radius
+            if radial < limit:
+                v.co = center + ray.normalized() * radius * (
+                    limit - (limit - radial) * gain
+                )
+    cfg["caps"] = []
     # Close each excised buried sheet behind its globe.
     links = dict(cfg["inner_edges"])
     while links:
@@ -139,10 +246,7 @@ for side, cfg in zip("LR", records, strict=True):
             loop.append(nxt)
         width = float(cfg["width"])
         radius = max(v.co.length for v in scene.objects["Eye." + side].data.vertices)
-        center = Vector(cfg["centre"]) + Vector(
-            (0, radius * (1 - float(cfg["scale"])), 0)
-        )
-        radius *= float(cfg["scale"])
+        center = Vector(cfg["centre"])
         rel = np.asarray([v.co - center for v in loop])
         norm = rel / np.linalg.norm(rel, axis=1)[:, None]
         angle = np.arctan2(norm[:, 2], norm[:, 0])
@@ -150,9 +254,7 @@ for side, cfg in zip("LR", records, strict=True):
         main = abs(step.sum()) > 3
         if main:
             axis = np.array([0.0, -1.0, 0.0])
-        else:
-            axis = norm.mean(0)
-            axis /= np.linalg.norm(axis)
+
         cap = []
         boundary = list(loop)
 
@@ -163,25 +265,23 @@ for side, cfg in zip("LR", records, strict=True):
             for l in f.loops:
                 l[tint] = [0.25, 0.14, 0.11, 1.0]
 
-        def add(d, center=center, radius=radius, width=width):
+        def add(d, center=center, radius=radius, width=width, cfg=cfg):
             q = bm.verts.new(center + Vector(d) * (radius + 0.115 * width))
             q[deform][obj.vertex_groups["Head"].index] = 1.0
+            cfg["caps"].append(q)
             return q
 
         # project a regularized ring onto the inside of the cavity
         if not main:
-            for _ in range(2):
-                coords = [v.co.copy() for v in loop]
-                for i, v in enumerate(loop):
-                    v.co = v.co.lerp(
-                        (coords[i - 1] + coords[(i + 1) % len(loop)]) * 0.5, 0.40
-                    )
-            pivot = bm.verts.new(
-                center + Vector(rel.mean(0)).normalized() * (radius + 0.37 * width)
+            sides = [bm.edges.get((loop[i - 1], v)) for i, v in enumerate(loop)]
+            sealed = bmesh.ops.triangle_fill(
+                bm, edges=sides, use_beauty=True, use_dissolve=False
             )
-            pivot[deform][obj.vertex_groups["Head"].index] = 1.0
-            for i, v in enumerate(loop):
-                fill((loop[i - 1], v, pivot))
+            for f in sealed["geom"]:
+                if isinstance(f, bmesh.types.BMFace):
+                    f.material_index = len(mesh.materials) - 1
+                    for l in f.loops:
+                        l[tint] = [0.25, 0.14, 0.11, 1.0]
             continue
         theta = np.arccos(np.clip(norm @ axis, -1, 1))
         phase = (
@@ -239,7 +339,14 @@ for side, cfg in zip("LR", records, strict=True):
             print("repair", success, strength)
             if not success:
                 raise ValueError("Unresolved cavity intersection")
-    cfg["zone"] = list(zone)
+    untangle(cfg)
+    relax(
+        cfg["co"],
+        cfg["faces"],
+        int(cfg["m"]),
+        np.array([v.co for v in cfg["ring"]]),
+        cap=1.75,
+    )
     bad = sum(not v.is_manifold for v in cfg["ring"])
     if bad or any(not edge.is_contiguous for v in cfg["ring"] for edge in v.link_edges):
         raise ValueError("Non-manifold eyelid join")
@@ -284,18 +391,15 @@ for cfg in records:
     target /= np.linalg.norm(target, axis=1, keepdims=True)
     influence = np.isin(idx[mask], cfg["indices"] + cfg["outer"]).astype(float)
     lateral = xyz[:, 0] * sign
-    if float(cfg["scale"]) > 0.90:
+    if bool(cfg["wing"]):
         influence = np.maximum(
             influence,
             np.clip((lateral - 1.22) / 0.44, 0, 1)
             * np.clip((1.19 - abs(xyz[:, 2])) / 0.55, 0, 1),
         )
-    influence = np.maximum(influence, 0.1)
-    if float(cfg["scale"]) < 0.9:
-        # Gradual falloff over intact scan normals outside the weld.
-        u = np.hypot(xyz[:, 0] / 1.6, xyz[:, 2] / 1.32)
-        fade = np.clip((1.47 - u) / 0.48, 0, 1)
-        influence = np.maximum(influence, fade * fade * (3 - 2 * fade))
+    blend = np.zeros(len(mesh.vertices))
+    blend[cfg["blended"]] = cfg["influence"]
+    influence = np.maximum(influence, blend[idx[mask]])
     mixed = normal[mask] * (1 - influence[:, None]) + target * influence[:, None]
     normal[mask] = mixed / np.maximum(
         np.linalg.norm(mixed, axis=1, keepdims=True), 1e-8
@@ -339,12 +443,12 @@ for fc in (
         kp.interpolation = "LINEAR"
 for side, cfg in zip("LR", records, strict=True):
     eye = scene.objects["Eye." + side]
-    scale = float(cfg["scale"])
-    radius = max(v.co.length for v in eye.data.vertices)
-    eye.location += eye.parent.data.bones[
-        "Head"
-    ].matrix_local.to_3x3().inverted() @ Vector((0, radius * (1 - scale), 0))
-    eye.scale = (scale,) * 3
+    if (
+        not np.allclose(eye.scale, 1.0)
+        or abs(float(cfg["radius"]) - max(v.co.length for v in eye.data.vertices))
+        > 1e-6
+    ):
+        raise ValueError("Globe must retain source radius")
     for pre in ["UpperLid.", "LowerLid."]:
         bpy.data.objects.remove(scene.objects[pre + side], do_unlink=True)
     m = int(cfg["m"])
@@ -355,7 +459,16 @@ for side, cfg in zip("LR", records, strict=True):
     ]:
         obj.vertex_groups.new(name=suffix + "." + side).add(ids, 1.0, "REPLACE")
     (out / (side + ".json")).write_text(
-        json.dumps({"m": m, "indices": cfg["indices"], "outer": cfg["outer"]})
+        json.dumps(
+            {
+                "m": m,
+                "indices": cfg["indices"],
+                "outer": cfg["outer"],
+                "source_radius": float(cfg["radius"]),
+                "globe_radius": max(v.co.length for v in eye.data.vertices),
+                "detail_vertices": int(np.count_nonzero(cfg["detail"] > 0.01)),
+            }
+        )
     )
 scene.frame_set(0)
 bpy.context.view_layer.update()

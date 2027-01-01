@@ -22,6 +22,7 @@ def overlaps(first, second, ta, tb, same=False):
 
 def inspect(scene, obj, out, side):
     rec = json.loads((out / (side + ".json")).read_text())
+    other = json.loads((out / (("R" if side == "L" else "L") + ".json")).read_text())
     idx = np.asarray(rec["indices"] + rec["outer"])
     m = rec["m"]
     mesh = obj.data
@@ -86,6 +87,20 @@ def inspect(scene, obj, out, side):
         if closed:
             lower = (contact > m) & (contact < 2 * m)
             contact[lower] = 2 * m - contact[lower]
+        # A nearby opposite lid can enter the cavity BVH on narrow faces.
+        # Preserve all pairs. Report exact opposite-lid closure contacts
+        # separately, using the same margin correspondence as the near lid.
+        wall = groups[1]
+        opposite_contact = 0
+        if closed:
+            count = other["m"]
+            ids = other["indices"]
+            lookup_other = np.arange(len(vertices))
+            lookup_other[ids[count + 1 : 2 * count]] = ids[count - 1 : 0 : -1]
+            wall = lookup_other[wall]
+            opposite_contact = overlaps(
+                cap, cap, groups[1], groups[1], True
+            ) - overlaps(cap, cap, wall, wall, True)
         frames.append(
             {
                 "frame": frame,
@@ -98,7 +113,8 @@ def inspect(scene, obj, out, side):
                 "lid_cap": overlaps(lid, cap, patch, groups[1]),
                 "lid_self": overlaps(lid, lid, contact, contact, True),
                 "cap_skin": overlaps(cap, base, groups[1], groups[0]),
-                "cap_self": overlaps(cap, cap, groups[1], groups[1], True),
+                "cap_self": overlaps(cap, cap, wall, wall, True),
+                "opposite_margin_contacts": opposite_contact,
                 "cap_globe": len(cap.overlap(ball)),
                 "skin_globe": len(base.overlap(ball)),
                 "scan_self": overlaps(base, base, groups[0], groups[0], True),
@@ -107,7 +123,7 @@ def inspect(scene, obj, out, side):
     peaks = {
         k: max(row[k] for row in frames)
         for k in frames[0]
-        if k not in ["frame", "closed", "gap"]
+        if k not in ["frame", "closed", "gap", "opposite_margin_contacts"]
     }
     peaks["closed_gap"] = max(row["gap"] for row in frames if row["closed"])
     print(side, peaks, flush=True)

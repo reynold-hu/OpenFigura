@@ -3250,3 +3250,40 @@ This manual follow-up remains local. No scheduled sync.
   SciPy csgraph and Blender BMesh and BVHTree. The local libigl snapshot
   documented in upstream-reuse.md expects connected indices and ICT's
   fixed correspondence is unavailable for these scans. No upstream edits.
+
+## Eye source 10 — fixed globes, experimental local review
+
+- Published the preceding trial as fb9df3e on main. Local evidence root
+  Y is .local/runs/eye-source-10. Original scan and source-mode runs
+  for young, senior, pilot and mentor come from eye-source-08. Two new
+  original generated character inputs are Y/mechanic.png and Y/chef.png.
+  See Y/input.sh, the two *-gen.json records and Y/source for local
+  Pixal and fullbody runs. Chef initially failed with ambiguous brows
+  and eyes. After a projected-row cross-check, reran
+  `openfigura fullbody "$Y/source/chef" --finish` into Y/chef-retry.json.
+  Original failure retained in chef.json.
+- Rebuilt with tools/body_first/orbital_retopology.py, then reopened
+  motion.blend with orbital_audit.py and blink_review.py in Blender
+  5.2.2. See Y/{verified,verify-chef,do,frames}.sh and report.json.
+  Use Y/revised/young and Y/final/{senior,mechanic,chef,pilot,mentor}.
+  The earlier Y/final/young was superseded. Per-case hashes differ
+  across preparation revisions. `.venv/bin/python "$Y/equivalence.py"`
+  compared all final preparation arrays to the rendered inputs, see
+  equivalence.log. Workers and strain solver hashes are in manifests.
+- Each of six clips had 121 integer samples per eye, nine closed samples
+  with zero measured gap, no flagged local nonadjacent intersections or
+  lid flips, max normalized edge stretch 1.942 rounded up and relative
+  radius drift below 0.000001. Opposite closed margins can fall in the
+  neighboring eye's BVH. See Y/diag.py and per-frame opposite contact
+  counts. These results cover the local clip only. Prior negatives
+  include k/mechanic globe hits, m/young flips, g/gardener self hits.
+  Gardener was not part of this final set.
+- Y/publish.py media, combine and report assembled the rendered pairs.
+  Y/final/all.mp4 concatenates pair, new and extra with FFmpeg. Decoded
+  288 frames at 24 fps, including slow replays of frames 16–31. Baseline
+  for senior and pilot is eye-source-09, others use pre-remesh fullbody
+  renders. See compare-light-23.png and compare-reverse-23.png in each
+  scene folder. Visible residuals include angular canthi, contrast below
+  the lower lid, partial fine lines and dark temple marks in male cases.
+  No visual approval or game round trip.
+- `.venv/bin/python -m pytest tests -q` passed 834 (Y/regression-final.log).

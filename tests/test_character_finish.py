@@ -724,3 +724,23 @@ def test_source_extent_preserves_full_contour_and_rejects_truly_wide_eyes():
     assert _source_extent(mask, 4, 60) == 16
     np.testing.assert_array_equal(mask, original)
     assert _source_extent(mask, 4, 80) == 18
+
+
+def test_source_pair_needs_independent_row_evidence_for_double_pairs(tmp_path):
+    cv = pytest.importorskip("cv2")
+    from PIL import Image
+
+    from openfigura.backends.character_eyes import source_pair
+
+    rgb = np.full((800, 600, 3), 170, np.uint8)
+    for x in (250, 350):
+        for y in (115, 148):
+            cv.ellipse(rgb, (x, y), (12, 10), 0, 0, 360, (20, 30, 60), -1)
+            cv.line(rgb, (x - 20, y - 4), (x + 20, y - 4), (20, 30, 60), 3)
+    path = tmp_path / "brows.png"
+    Image.fromarray(rgb).save(path)
+    for rows in (None, (0.165, 0.165), (0.144, 0.185)):
+        with pytest.raises(ValueError, match="Uncertain"):
+            source_pair(path, 0.125, 0.75, expected_rows=rows)
+    items = source_pair(path, 0.125, 0.75, expected_rows=(0.185, 0.185))
+    assert [item["source_center"] for item in items] == [[350, 148], [250, 148]]
