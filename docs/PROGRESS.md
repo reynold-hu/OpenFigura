@@ -3,6 +3,54 @@
 Facts only, newest first. Each entry names the command or artifact that
 proves it. Intentions live in `ROADMAP.md`, not here.
 
+## 2027-01-02 · avatar-audit-01
+
+Local evidence in `.local/runs/avatar-audit-01` (G), with inputs copied
+from mazat-local-01 and rest-blink-01. No remote generation. Visual review
+pending. See [agent usage](avatar-audit.md) and the pinned MIT subset
+[manifest](../src/openfigura/_vendor/mazat/SOURCE.json).
+
+- With OPENFIGURA_MAZAT_MODULES set to the sibling mazat-local-01/runtime/node_modules,
+  run `bash "$G/check.sh"` from the checkout with the variables defined below.
+  It calls `openfigura avatar-audit "$G/trial" --artifact chestnut.glb --preview`,
+  VRM pose checks and real stdio MCP. Each run adds a fresh ledger entry.
+  The previous native scorer matched the audited metrics on all 121 mapped
+  and 477 native samples. The Mazat Face primitive groups report maximum
+  displacements of 45.292 mm for eye line and 0.143 mm for iris at full blink.
+  The Xiaoman single atlas returned incomplete. The trousers in wave.glb
+  returned not_applicable for the skirt. No new likeness claim.
+- Static weight experiment failed. Four additional running samples had
+  warnings (451, 462–464, see final-static.json). The pose-dependent
+  correction uses front-panel sharing and inverse skin transforms. CLI,
+  MCP and the extracted offline wheel produced the same candidate SHA-256.
+  Original BIN prefix, nodes, materials, skin and joint channels retained.
+  Reopened candidate has 28 corrective keys. Original warning frames 58–76,
+  flipped area peak 20.5%, compression peak 27.1%, intersection length 0 mm.
+  Candidate has no warnings at the 121 keys. Input remains rejected.
+- Native stress GLB uses independent poses, not a continuous take.
+  Both original and corrected GLB rejected at 473–476. Crouch still has
+  1003 mm total intersection length. Sit flip falls from 25.7% to 20.5%
+  but contact remains 221 mm. Left and right high knees compress 22.3%
+  and 18.1%. See final-stress.json and stress-review/frames/.
+- Run the commands below from the checkout to inspect the archived batch.
+  result/run.sh records Blender import and reopen, with 121 finite mesh
+  evaluations and Cycles frames 0, 23, 66 and 102. result/review.mp4 uses
+  two real GLBs rendered with Three.js, 120 frames at 24 fps. Unlit
+  materials differ from the upstream toon viewer. Rasterization differences
+  outside the corrective window affected up to 98 of 312000 pixels per side.
+  No cloth simulation, subframe check or visual approval.
+- `python -m pytest tests -q` with the local runtime gave 870 passed
+  (final-tests.log). Offline wheel build in build.log, extracted CLI in
+  wheel-test.log. The initial preview guard was too narrow for a flared
+  hem (preview.json). The replacement tests inverse reprojection and bounds
+  displacements by the pivot orbit. Score thresholds are unchanged.
+
+```sh
+export G="$PWD/.local/runs/avatar-audit-01" C="$PWD/.local/runs/mazat-local-01"
+export P="$PWD/.venv/bin/python" J="$C/runtime" OPENFIGURA_MAZAT_MODULES="$C/runtime/node_modules"
+(cd "$G" && "$P" evidence.py)
+```
+
 ## Design lock 01 — static review, motion rejected
 
 Under .local/runs/design-lock-01, character/provenance.json links the staged
@@ -3287,3 +3335,278 @@ This manual follow-up remains local. No scheduled sync.
   the lower lid, partial fine lines and dark temple marks in male cases.
   No visual approval or game round trip.
 - `.venv/bin/python -m pytest tests -q` passed 834 (Y/regression-final.log).
+
+## Eye surface study 01 — diagnostic, no asset promotion
+
+At 3fcbf54, Z=.local/runs/eye-surface-study-01 and Y=.local/runs/eye-source-10
+(absolute paths). Ran `bash "$Z/study.sh"` with Y and Z exported.
+Blender 5.2.2 Cycles frames 0 and 23, identical side light, uniform gray
+override with and without body custom normals. See Z/compare.png. Also ran
+Z/neutral.py against eye-source-08/final/after/{young,senior}/motion.blend,
+see geometry-0.png and geometry-23.png. The upper lid ridges on young
+and lower orbital bulges on senior remain in the neutral renders.
+`bash "$Z/trial.sh"` tested Blender Corrective Smooth on free lid rows
+(length weighted, factor 0.5, 6 iterations). Z/report.json compares the
+same five samples to the original audits. Young peak flip flags L/R 6/3,
+up from 0/0. Senior 0/0. No full clip trial or visual approval. Original
+scene hashes verified. No changes to the generator or published models.
+
+## Eye surface 02 — constrained smoothing and registration study
+
+W=.local/runs/eye-surface-02, Y=.local/runs/eye-source-10 and
+Z=.local/runs/eye-surface-study-01, exported as absolute paths.
+Source scenes were Y/revised/young and Y/final/{senior,mechanic,chef}.
+No manual edits to faces. No source model rerun or overwrites.
+
+- W/env is isolated CPython 3.12.13, see install.log and upstream-reuse.
+  W/extract.sh sampled the two lids and neighboring scan. W/fit.py ran
+  unanchored MeshMonk nonrigid fits of 675 ICT vertices per eye over 12
+  iterations after initial scaling. W/registration.json shows lower mean
+  nearest-vertex distances yet height ratios 1.221–1.445. The 42-point
+  ICT face boundary and the moving lid are different anatomical loops.
+  Do not use those ratios as a face identity score. Not adopted.
+- W/probe_rig.py generated individual Rigify eye rigs from measured
+  geometry. See W/data/*/rig-*.log and corresponding JSON. Sampled
+  controls follow individual sphere constraints but paired endpoints
+  missed at closure, particularly on the tall eyes. This was a separate
+  control experiment. W/operators.log compares unconstrained libigl and
+  robust operators. Both alone exceeded 2x stretch on young. v1 had
+  lid-skin and lid-cap contacts, v4 stretch, v6 a small mechanic closure
+  gap. W/review hit a vertex-order check before saving, fixed in final.
+- Ran `bash "$W/go.sh" final young senior mechanic chef` with T set to
+  tools/body_first and V to W/env/bin/python. The optional stand-alone
+  orbital_surface.py uses robust-laplacian plus SciPy, existing strain
+  relaxation, paired closure and local normal correction. All four
+  scenes reloaded and audited 121 frames each. Zero flagged local
+  intersections and flips. Gap zero at nine closed frames each.
+  Max edge ratio 1.944 rounded up. Relative to incoming aperture, width
+  fixed and height changed by less than 0.4%. This is not an image match.
+- `bash "$W/render.sh"` and W/report.py (pair young senior, extra mechanic
+  chef, report) produced W/final/all.mp4, decoded 192 frames at 24 fps.
+  Window 16–31 plus slow replay, before on left. Compare gray-23.png
+  and pair-light-23.png. Tall-eye ridges reduced, but lid relief also
+  reduced, and cheek patches, asymmetric brows and lateral marks persist.
+  Other cases show limited change. Visual approval pending.
+- `.venv/bin/python -m pytest tests -q` 848 passed, W/tests.log.
+  New stage is offline only. No game export, arbitrary rig or CLI/MCP claim.
+
+## Eye surface 03 — reference-guided support band
+
+D=.local/runs/eye-surface-03, W=.local/runs/eye-surface-02,
+Y=.local/runs/eye-source-10, Z=.local/runs/eye-surface-study-01,
+T=tools/body_first, V=W/env/bin/python (all absolute, Pillow added).
+Inputs are the original Y connected scenes. W/final is the comparison
+baseline. No external model generation. Changes are local and optional.
+
+- D/a moved visible skin alone and crossed the senior interior. D/d
+  shared motion across layers but introduced flips on young. D/j tested
+  lash transfer, which also picked up the central pupil. Restricted it
+  to the upper outer corner. D/final failed when indexing the pose axis
+  as vertices. D/review failed to serialize span ratios. Keep both as
+  negatives. The first regression run lacked a test import, corrected.
+- Ran `bash "$D/final.sh" verified young senior mechanic chef` with
+  --reference, see D/verified.log and D/verified/*/surface.json. Reopened
+  all four Blender 5.2.2 outputs. Across 121 integer samples per eye no
+  flagged local intersections, flips or gaps on the nine closed samples.
+  Max edge ratio 1.969 rounded up. D/check.sh compared eye vertex hashes,
+  unit scale and projected open margin positions in the two saved scenes.
+  No differences. Depth of adjacent skin changed. These checks cannot
+  certify the entire mesh, continuous motion, or visual identity.
+- D/verified-render.sh, D/window.sh and D/report.py (pair young senior,
+  extra mechanic chef, report), D/window.py produced verified/all.mp4
+  and verified/sidelight.mp4. FFmpeg decoded 192 and 96 frames at 24 fps
+  including slowed repeats of frames 16–31. Before left. See D/report.json.
+- D/compare_source.py uses aligned source eye centers and the largest dark
+  component within a fixed eye crop. At threshold 85 the two-eye mean
+  overlap on young rose from 0.769 to 0.817. Senior changed from 0.556 to
+  0.551, mechanic 0.402 to 0.402, chef 0.604 to 0.591. This heuristic
+  includes iris, lighting and lashes, with sensitivity to threshold.
+  See D/contour.json for 75, 85 and 95. Residuals include angular lash
+  tips, faint cheek marks, asymmetric brow depth and a chef temple spot.
+  No default promotion, game round trip or visual approval.
+- `.venv/bin/python -m pytest tests -q` passed 853 in D/regression-final.log.
+  Ruff checked tools/body_first/orbital*.py and tests/test_orbital*.py.
+
+## Open eye review 01 — visual rejection
+
+The user rejected the current appearance. Keep eye-surface-03 experimental.
+I=.local/runs/open-eye-review-01. Ran I/report.py with the project Python.
+October 5 Pixal and eye-source-08 young have identical input PNG hashes,
+GLB binary buffers and scene JSON excluding asset metadata. Rendered
+neutral frontal views using I/run.sh and I/blends.sh at frame zero with
+Blender Cycles. Exclude before.png due to incorrect helper normalization.
+I/reference.png shows the cropped source, Pixal, early separate eyelids
+and the current candidate. I/stages.png also includes eye-surface-02.
+The early movable version retains a more continuous lash at rest.
+Current eye-region overlap scores are not a proxy for approval. No assets
+were replaced and no solver settings were changed in this review.
+
+## Rest lock 01 — separate body finishing from the eye experiment
+
+Local batch U=.local/runs/rest-lock-01, registered in .local/catalog.json.
+Used copies of eye-source-08/source/{young,senior} input, artifacts and
+provenance. No generation rerun. The original for young matches the October
+Pixal buffers per open-eye-review-01. The senior input is the previous
+portrait-projected GLB. Source files and the old ledgers remain in place.
+
+- Blender -b -P src/openfigura/backends/fullbody_audit.py -- "$U/binding"
+  on the young base rig showed 3,441 doubled edges at peak, see binding/audit.json.
+  Ran openfigura fullbody "$U/task" --finish --preserve-face (result.json)
+  and repeated with --trim-support (trim-result.json). The first left a
+  thin sole plate. A trial plane in U/trim.py left two collapsed and two
+  overused edges and is rejected. Selecting a height between vertex levels
+  gave 0.007785 of character height, 956,734 triangles and zero reported
+  open, overused or collapsed edges. See feet.png and trim2/side.png.
+- Ran openfigura refine-texture "$U/task" --tone guarded --views-dir
+  ../tarotist-xiaoman/art/experiments/2026-10-05-pixal-local/xiaoman-pixal.svviews
+  and openfigura fullbody "$U/task" --artifact model-refined.glb --finish
+  --preserve-face --trim-support (guarded.json and guarded-result.json).
+  Raw projection spilled bright skin onto dark lashes, see projected/face.png.
+  Guarded is experimental and can still bake shadows or leave dark eye rims.
+- Ran openfigura fullbody "$U/senior" --artifact model-refined.glb --finish
+  --preserve-face (senior.json). All four finished runs need review. Each
+  has 121 samples and 11 tested pairs with zero reported collision frames
+  and zero doubled edges. No separate eyes, gaze or blink. Upper arms,
+  mixed triangles and intra-region contacts are outside this test.
+- U/verify.py checks GLB and audit hashes, embedded images and buffer views.
+  report.json shows 1/29 views differs between the two trimmed motion files,
+  the BaseColor. Mean absolute RGB difference from the static face in 8-bit
+  units was 0.010 for body finish alone and 0.369 with trimming after
+  reframing. Neither measures fidelity to the original artwork.
+- Blender 5.2.2 Cycles via U/match.sh, U/render.sh and U/senior-close.py.
+  Old motion scenes from eye-surface-03/verified. U/compare.sh stacks actual
+  renders. compare.mp4 shows old, trimmed original colour, trimmed guarded.
+  elder.mp4 shows old and preserved. Both decoded 120 frames at 24 fps.
+  See face.png, elder.png and actions.png (frames 12/66/102). Senior skirt
+  moves as one panel and arm creases remain. No cloth or blink acceptance.
+- .venv/bin/python -m pytest tests -q passed 859 (tests.log). After minor
+  test import/format cleanup, 70 focused tests passed (targeted.log).
+  No default promotion or visual approval.
+
+## Rest blink 01 — opt-in reversible expression on the existing surface
+
+A=.local/runs/rest-blink-01, U=.local/runs/rest-lock-01. Reused the static
+artifacts and copied input and provenance from U/task to A/cli, U/senior
+to A/mcp, and eye-source-08/source/{pilot,gardener} to new tasks. No
+generation, atlas editing, replacement globes or manual model edits.
+
+- Ran openfigura fullbody "$A/cli" --artifact model-refined.glb --finish
+  --preserve-face --trim-support --surface-blink (young.json). Ran
+  .venv/bin/python "$A/invoke.py" for a real stdio MCP figura_fullbody
+  call on silver-scarf with the same flags except trim_support
+  (response.json, senior.json). Ran openfigura fullbody "$A/$k" --finish
+  --preserve-face --surface-blink for pilot and gardener. Four needs_review.
+- Initial A/blink.py compressed the mouth corners and reported 238 doubled
+  triangle-edge entries in young (blink.log). V2 and v3 showed one
+  nonadjacent triangle contact at closure in young (cross.json under
+  v2/guarded and v3/guarded). The optional backend bounds local strain and
+  adjusts displacements at BVH contacts. Precheck counts dropped from 1 to
+  0 on young and 11 to 0 on gardener. The full Blender audit evaluated
+  121 samples each, 11 body pairs, zero reported body collisions, doubled
+  edges or nonadjacent intersections touching the morph. No continuous
+  collision guarantee. Nine weight-one frames are not proof of lid closure.
+- A/verify.py and A/extend.py verify output and audit hashes, including
+  the GLBs used by the render scripts. Both familiar models retain the
+  entire previous motion BIN as a byte prefix. Added a POSITION morph and
+  its weight channel. Compared Cycles RGB at frames 0, 21, 23, 29 via
+  A/control.sh and A/render.sh. Each of the 12 open-frame comparisons at
+  0, 21 and 29 (two characters, two angles) was pixel-identical to the
+  corresponding no-blink render. See report.json. This measures change
+  from U, not resemblance to the original illustration.
+- A/combine.sh, body.sh, extra.sh, additional.sh and ab.sh produced the
+  comparison media. blink-24.mp4 and blink-6.mp4 repeat frames 19–32
+  three times. actions.mp4 contains 120 continuous frames at 24 fps.
+  Decoded videos with ffmpeg, counts in videos.log. Review same-frame.png,
+  blink.png and additional.mp4. Pilot has dark lash blocks, gardener has
+  visible sclera and distorted brows. Both fail visual inspection despite
+  the geometry results. A tighter upper mask in brow/ made lash bleeding
+  worse. Excluded. This is a painted blink without gaze or articulated lids.
+- A/parts.py and section.py on the preserved senior mesh show separate leg
+  components below 0.18 of normalized height and a common component with
+  the hem below 0.205. A/side.py shows an existing notch in the silhouette.
+  A/correct.py and dq.py ran on the reopened senior Blend. Corrective
+  Smooth caused surface tears and Preserve Volume enlarged the knee bulge
+  at frame 66. See hem/side.png and hem/compare.png. Neither adopted.
+  The separate-body cloth worker cannot be applied directly to this mesh.
+- .venv/bin/python -m pytest tests -q passed 863 in A/tests.log. Ruff
+  checked surface_blink.py, blink_contact.py, character_finish.py,
+  core/ops/fullbody.py and test_surface_blink.py. Local Mac only.
+  Visual approval pending. No changes to the default eye path.
+
+## Likeness review 01 — user rejected rest-blink-01
+
+The user rejected the overall appearance. Previous geometry and playback
+measurements remain historical evidence only. Exclude this batch from
+quality baselines. C=.local/runs/likeness-review-01. Used A=rest-blink-01
+under the same runs directory and E=../tarotist-xiaoman/art/experiments/2026-10-05-pixal-local.
+No new generation or model edits. Ran bash "$C/review.sh", bash "$C/camera.sh",
+bash "$C/lighting.sh" and bash "$C/fill.sh" in Blender 5.2.2 Cycles. Inputs
+and board hashes in C/report.json. The final three use the original saved
+954px input and camera. Compared frame zero at Blink weights 0 and 1 in
+memory to isolate the expression from movement. No scene was saved.
+Surface.png (lowercase surface.png on disk) shows the raised lash and
+compressed eye region. In calibrated.png the original Pixal BaseColor
+already lacks the reference iris gradient and clean pendant detail. The
+guarded projection retains a dark irregular eye border. Rotating the lights
+and changing the display transform in fill.png improves visibility of
+the reflection but leaves the lash, pendant and collar defects. This is a
+render comparison only. No preset was promoted.
+
+## Charakuru offline review
+
+Read public documentation and the source-available terms. No integration.
+See docs/engineering/charakuru-offline-review.md for upstream pins and scope.
+From the primary checkout, G=$PWD/.local/runs/charakuru-review-01 and
+A=$PWD/.local/runs/rest-blink-01. After reviewing the two isolated modules,
+ran the following local checks on four previously generated motion files.
+
+    .venv/bin/python -I -B "$G/probe.py"
+    node --permission --allow-fs-read="$PWD/../Local/Opensource/mazat/src/integration/vrm/expressions.mjs" --allow-fs-read="$G" --allow-fs-read="$A/final" "$G/expressions.mjs" > "$G/expression-check.json"
+
+Both exited 0. report.json records GLB hashes and structure. The mocked
+VRM mapping produced weights 0, 0.5, 1, 0, 0 on each tested Blink index.
+This does not test eye construction, actual VRM playback, or appearance.
+No Tripo or paid generation calls. No pre-existing assets were changed.
+
+## Mazat native trial 01
+
+C=.local/runs/mazat-local-01 under the main checkout, J=$C/runtime,
+A=.local/runs/rest-blink-01, M=../Local/Opensource/mazat and
+E=../tarotist-xiaoman/art/experiments/2026-10-05-pixal-local. Use absolute
+paths when exporting those variables. Reused the sparse checkout at
+9b1d42a93d1ac96f98878bb40704cdbf3b2e0862. No product worker changes.
+
+- Copied LICENSE, README, src, tools, examples and package manifests
+  into J. Used npm ci --ignore-scripts --no-audit --no-fund --omit=dev.
+  Downloaded only library dependencies of the test recipes and QA, verified
+  76 files against git ls-tree -r HEAD public/library. Large rig fetch
+  timed out twice. C/range.py fetched and verified the same blob in ranges.
+  Missing cap, zones, an invalid facePaint choice and initial missing write
+  permission on exports were resolved locally. See retry logs and resources.json.
+- Used bash C/exec.sh tools/create.mjs for momo, brown, bob and wave briefs
+  (build.sh, retry.py). The local C/runtime/probe.mjs calls skirtPoses(true)
+  and scoreSkirt on both exported dresses. Each had four warning samples
+  out of 477, including crouch, sit and both high knees. Native walk 0/42.
+  C/runtime/measure.mjs reads sparse morph streams per face primitive.
+- In C ran node web.mjs momo brown, node more.mjs bob wave and node
+  web.mjs previous. MOVIE=1 node web.mjs brown used native idle and walk.
+  The renderer serves local files via intercepted requests and blocks other
+  origins. Native VRM materials use MazatPlugin. Previous GLB uses its PBR
+  materials under the same lights and orthographic framing scaled by height.
+- retarget.py reads the prior 121-sample GLB timeline. node mapped-web.mjs
+  brown previous and node more-mapped.mjs wave drove the normalized rig.
+  J/testclip.mjs replayed the mapped rotations through scoreSkirt. Frames
+  58–76 warn on the dress, including 20.5% flipped and 27.1% crushed at
+  frame 66. Original motion was not softened to pass. The test excludes
+  live spring dynamics and is not full-body collision certification.
+- export.py and wave-export.py baked recorded local joint tracks plus the
+  source blink timeline into GLB copies. Early Blender check used a rear
+  camera and generic material defaults. Use review/run.sh and cardigan/run.sh
+  for final front views, backface handling, packed Blend reopen, finite
+  evaluated vertices and animation tests. Blender 5.2.2, 0–120. Native
+  MToon and VRM runtime metadata are not preserved by the Blend conversion.
+- ffmpeg boards.sh, compare.sh and align.sh produced comparisons.
+  Python verify.py returned 0, verifying input digests, four VRMs, both
+  Blender playback logs and five decoded video counts. See report.json,
+  aligned.png, eyes.png, crouch.png, comparison.mp4 and brown.mp4. The
+  parameter trials do not reproduce the source design. No promotion.

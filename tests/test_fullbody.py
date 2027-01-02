@@ -265,3 +265,66 @@ def test_jaw_below_neck_valley_follows_head_but_not_collar(neck):
     assert result[(y.ravel() > 0.949) & (abs(x.ravel()) < 0.03)].min() > 0.999
     assert result[y.ravel() < 0.938].max() == 0
     assert jaw_support(points * [1, 1, 0], neck) is None
+
+
+@pytest.mark.parametrize("key", ["preserve_face", "trim_support"])
+def test_finish_switches_are_explicit(tmp_path, key):
+    task = Task.create(tmp_path)
+    with pytest.raises(ValueError, match=key):
+        engine.fullbody(task, **{key: True})
+    with pytest.raises(ValueError, match=key):
+        engine.fullbody(task, finish=True, **{key: "false"})
+    with pytest.raises(ValueError, match="humanoid"):
+        engine.fullbody(task, profile="armor", finish=True, **{key: True})
+    assert not (task.root / "diagnostics").exists()
+
+
+def test_cli_finish_switches(tmp_path, monkeypatch, capsys):
+    from openfigura import cli
+
+    task = Task.create(tmp_path)
+    monkeypatch.setattr(engine, "fullbody", lambda *args, **kwargs: kwargs)
+    cli.main(
+        ["fullbody", str(task.root), "--finish", "--preserve-face", "--trim-support"]
+    )
+    assert json.loads(capsys.readouterr().out) == {
+        "finish": True,
+        "preserve_face": True,
+        "trim_support": True,
+        "surface_blink": False,
+    }
+
+
+def test_preserve_skips_linked_eyes(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    from openfigura.backends import fullbody as solver
+    from openfigura.core.ops import fullbody as op
+    from openfigura.core.task import sha256_file
+
+    task = Task.create(tmp_path)
+    ref = task.root / "input" / "source.png"
+    ref.write_bytes(b"source")
+    model = task.artifact("model.glb")
+    model.write_bytes(b"static")
+    task.record("input", {"file": "input/source.png", "sha256": sha256_file(ref)})
+    task.record(
+        "generate",
+        {
+            "status": "pass",
+            "input_sha256": sha256_file(ref),
+            "output_sha256": sha256_file(model),
+        },
+    )
+    ref.write_bytes(b"changed")
+    monkeypatch.setattr(op.shutil, "which", lambda _: "blender")
+
+    def stop(*args):
+        raise ValueError("reached binder")
+
+    monkeypatch.setattr(solver, "run", stop)
+    assert "reference changed" in engine.fullbody(task, finish=True)["error"]
+    result = engine.fullbody(task, finish=True, preserve_face=True)
+    assert result["error"] == "reached binder"
+    assert result["preserve_face"] and "eye_reference_sha256" not in result
+    assert Task.open(task.root).entries[-1]["preserve_face"] is True

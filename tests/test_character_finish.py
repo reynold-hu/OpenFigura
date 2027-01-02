@@ -744,3 +744,18 @@ def test_source_pair_needs_independent_row_evidence_for_double_pairs(tmp_path):
             source_pair(path, 0.125, 0.75, expected_rows=rows)
     items = source_pair(path, 0.125, 0.75, expected_rows=(0.185, 0.185))
     assert [item["source_center"] for item in items] == [[350, 148], [250, 148]]
+
+
+def test_support_plane_requires_low_web_and_both_feet():
+    from openfigura.backends.character_finish import support_plane
+
+    z = np.linspace(-0.09, 0.08, 20)
+    feet = np.column_stack((np.full_like(z, 0.06), np.full_like(z, 0.008), z))
+    p = np.vstack(([0, 0.004, 0], feet, feet * [-1, 1, 1]))
+    gap = p[:, 0] == 0
+    cut = support_plane(p, gap, 0.05)
+    assert 0.004 < cut < 0.008
+    assert support_plane(p, gap & False, 0.05) is None
+    assert support_plane(p[:21], gap[:21], 0.05) is None
+    p[0, 1] = 0.018
+    assert support_plane(p, gap, 0.05) is None

@@ -19,6 +19,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="openfigura",
                                      description="local 3D asset production for agents")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("avatar-audit", help="Inspect blink displacement and skirt strain in GLB/VRM")
+    p.add_argument("task")
+    p.add_argument("--artifact", default="model.glb")
+    p.add_argument("--motion", help="Optional task artifact with normalized VRM pose frames (.json)")
+    p.add_argument("--preview", action="store_true", help="Try a separate corrective GLB on a baked skirt clip and recheck every key")
+    p.set_defaults(func=lambda a: _print(engine.avatar_audit(Task.open(Path(a.task)), a.artifact, a.motion, a.preview)))
     p = sub.add_parser("material-probe", help="Read PBR channels and optionally classify two views with DMS46")
     p.add_argument("task")
     p.add_argument("--artifact", default="model.glb")
@@ -43,7 +49,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--artifact", default="model.glb")
     p.add_argument("--profile", choices=("humanoid", "armor"), default="humanoid")
     p.add_argument("--finish", action="store_true", help="Repair mesh and skin on a copy. Animate eyes only with a linked source image")
-    p.set_defaults(func=lambda a: _print(engine.fullbody(Task.open(Path(a.task)), a.artifact, a.profile, finish=a.finish)))
+    p.add_argument("--preserve-face", action="store_true", help="With --finish, skip eye and socket reconstruction. No independent gaze")
+    p.add_argument("--trim-support", action="store_true", help="With --finish, trim a thin support beneath both feet. May flatten soles")
+    p.add_argument("--surface-blink", action="store_true", help="With --finish --preserve-face, add a reversible painted blink from the linked original")
+    p.set_defaults(func=lambda a: _print(engine.fullbody(
+        Task.open(Path(a.task)), a.artifact, a.profile, finish=a.finish,
+        preserve_face=a.preserve_face, trim_support=a.trim_support, surface_blink=a.surface_blink)))
     p = sub.add_parser("cloth-repair", help="Bake and audit garment corrections on a copy of a .blend")
     p.add_argument("task")
     p.add_argument("--body", required=True)
@@ -243,8 +254,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--views-dir", required=True)
     p.add_argument("--roi-mask", default=None)
     p.add_argument("--strength", type=float, default=1.0)
-    p.add_argument("--tone", choices=("raw", "local", "portrait"), default="raw",
-                   help="local balances masked reference colour against the visible atlas")
+    p.add_argument("--tone", choices=("raw", "local", "portrait", "guarded"), default="raw",
+                   help="guarded reduces colour spills on dark contours. local balances masked reference colour against the visible atlas")
     p.add_argument("--portrait-source", type=Path, help="Original higher-resolution image of the same view for portrait tone")
     p.set_defaults(func=lambda a: _print(engine.refine_texture(
         Task.open(Path(a.task)), Path(a.views_dir),

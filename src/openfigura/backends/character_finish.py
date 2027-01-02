@@ -60,7 +60,28 @@ def streams(doc, buf, prim):
     )
 
 
-def sew(xyz, uv, normals, w, f, m):
+def support_plane(p, gap, ankle):
+    """Return a low cut above a thin central web only on two broad foot sections."""
+    if not gap.any():
+        return None
+    top = float(p[gap, 1].max())
+    low, high = top + 0.02 * ankle, min(top + 0.06 * ankle, 0.18 * ankle)
+    if high <= low:
+        return None
+    # Stay away from existing vertices to avoid sliver faces on the new sole.
+    y = p[:, 1]
+    levels = np.unique(np.r_[low, y[(y > low) & (y < high)], high])
+    i = np.argmax(np.diff(levels))
+    cut = float((levels[i] + levels[i + 1]) * 0.5)
+    band = p[(y >= cut) & (y < cut + 0.12 * ankle)]
+    for sign in (-1, 1):
+        foot = band[band[:, 0] * sign > 0]
+        if len(foot) < 12 or np.ptp(foot[:, 2]) < ankle:
+            return None
+    return cut
+
+
+def sew(xyz, uv, normals, w, f, m, *, trim_support=False):
     import manifold3d as md
 
     # UV duplicates with different skin fields are independent sleeve seams.
@@ -81,7 +102,10 @@ def sew(xyz, uv, normals, w, f, m):
     span = m["leg_x"] * 0.19
     gap = (np.abs(p[:, 0]) < span) & (p[:, 1] < 0.7 * m["ankle"])
     bridge = bool(gap.any() and p[gap, 1].max() < 0.24 * m["ankle"])
-    if bridge:
+    floor = support_plane(p, gap, m["ankle"]) if bridge and trim_support else None
+    if floor is not None:
+        solid = solid.trim_by_plane((0.0, 1.0, 0.0), floor)
+    elif bridge:
         box = md.Manifold.cube((2 * span, 0.4 * m["ankle"], 2), center=True)
         solid = solid - box
     mesh = solid.remove_degenerates().to_mesh()
@@ -105,6 +129,7 @@ def sew(xyz, uv, normals, w, f, m):
         field[empty] = w[near]
     info = {
         "sole_cut": bridge,
+        "support_cut_height": floor,
         "indexed": defects(t),
         "input_faces": len(f),
         "output_faces": len(t),
@@ -119,7 +144,13 @@ def sew(xyz, uv, normals, w, f, m):
             nearby = np.flatnonzero(~cap & (data[:, 1] < m["ankle"]))
             _, ix = cKDTree(data[nearby, :3]).query(data[cap, :3])
             data[cap, 3:5] = data[nearby[ix], 3:5]
-            data[cap, 5] = -np.sign(data[cap, 0])
+            if floor is not None:
+                data[cap, 5:8] = (0, -1, 0)
+            else:
+                data[cap, 5] = -np.sign(data[cap, 0])
+        if floor is not None:
+            # Ease the feet back towards ground without moving the ankle or rig.
+            v[:, 1] -= floor * fb.ramp(1 - v[:, 1] / m["ankle"])
     # Disentangle coincident sheet fans split by Manifold. Move along each
     # fan's own one-ring, keeping UV copies in exact agreement.
     i, j = t.ravel(), np.roll(t, 1, 1).ravel()
@@ -183,11 +214,26 @@ def condition(v, t, w, m):
     return j, wt
 
 
-def finish(src, dest, m, reference=None):
+def finish(
+    src,
+    dest,
+    m,
+    reference=None,
+    *,
+    trim_support=False,
+    blink_reference=None,
+    blender=None,
+):
+    if blink_reference and (reference or not blender):
+        raise ValueError(
+            "A surface blink requires Blender and the original eye surface"
+        )
     doc, buf = fb.load(src)
     prim = doc["meshes"][0]["primitives"][0]
     xyz, uv, normals, w, f = streams(doc, buf, prim)
-    v, t, field, rev, data, tri, origin, height, info = sew(xyz, uv, normals, w, f, m)
+    v, t, field, rev, data, tri, origin, height, info = sew(
+        xyz, uv, normals, w, f, m, trim_support=trim_support
+    )
     original_labels = field.argmax(1).astype("u1")
     j, wt = condition(v, t, field, m)
     poses, head = matrices(doc, buf, origin, height)
@@ -293,6 +339,26 @@ def finish(src, dest, m, reference=None):
         or wt.min() < 0
     ):
         raise ValueError("Invalid adjusted weights")
+    if blink_reference:
+        from .surface_blink import add_blink
+
+        # Locate on the finished surface, including any change in sole height.
+        xyz = data[:, :3]
+        extent = np.ptp(xyz[:, 1])
+        center = (xyz.max(0) + xyz.min(0)) / 2
+        center[1] = xyz[:, 1].min()
+        info["surface_blink"] = add_blink(
+            doc,
+            new,
+            (xyz - center) / extent,
+            tri,
+            data[:, 3:5],
+            m["neck"],
+            extent,
+            blink_reference,
+            blender,
+            dest.parent,
+        )
     with dest.open("xb") as out:
         out.write(pack_glb(doc, new))
     np.savez(

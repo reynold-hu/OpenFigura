@@ -82,9 +82,14 @@ def test_server_initializes_and_lists_all_tools(server):
     _send(server, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
     listed = _read(server)
     tools = {tool["name"]: tool for tool in listed["result"]["tools"]}
-    assert len(tools) == 45
+    assert len(tools) == 46
+    assert "figura_avatar_audit" in tools
     assert {"figura_material_probe", "figura_cloth_repair", "figura_skin_repair", "figura_material_plan",
             "figura_design_lock", "figura_fullbody"} <= set(tools)
+    props = tools["figura_fullbody"]["inputSchema"]["properties"]
+    assert props["preserve_face"]["default"] is False
+    assert props["trim_support"]["default"] is False
+    assert props["surface_blink"]["default"] is False
     assert "figura_studio_control" not in tools
     assert {"figura_generate", "figura_evaluate", "figura_score",
             "figura_print_check", "figura_inspect", "figura_export"} <= set(tools)

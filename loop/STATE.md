@@ -333,3 +333,63 @@ reverse-72.png。复用了两版角色场景，未改模型。反向侧光仍能
 和 final/all.mp4。小满取 revised/young，其他五例取 final 下同名目录。
 原眼球尺寸保留，六例局部逐帧检查通过。厨师的浓眉误检已按双眼投影高度复核。
 强侧光色差、眼尾和细纹仍需优化。园丁旧试验有自交，不计入六例。视觉未验收。
+
+## eye-surface-02
+
+本地独立实验见 .local/runs/eye-surface-02/report.json、final/all.mp4
+和 final/gray-23.png。四例在原始眼球尺寸下通过完整局部检查。小满上睑
+竖褶减轻但闭眼过平，老奶奶眼袋和眉弓仍不平整。配准和 Rigify 是独立对照。
+未替换模型，未开启定时同步，视觉验收待定。
+
+## eye-surface-03
+
+本地新增 --reference 可选实验，见 docs/fullbody-preview.md。四例复测和
+双向光照对照在 .local/runs/eye-surface-03/verified，all.mp4 为四例，
+sidelight.mp4 为小满和银围巾。眼球位置流未改，眼周内外层联动。小满
+睫毛暗区与原图重叠有改善，其他三例未见一致收益。未设为默认，视觉未验收。
+
+## open-eye-review-01
+
+用户否决当前整体观感。停止把眼部暗区 IoU 当作美术改进依据，暂不采用
+eye-surface-03。对照 .local/runs/open-eye-review-01/reference.png。早期
+活动版仅作对照，未获验收。原图和生成几何、材质缓冲区一致，未回写模型。
+
+## rest-lock-01
+
+手动批次 .local/runs/rest-lock-01 已登记。小满原 Pixal 和银围巾旧精修 GLB
+分别验证保留原脸的身体绑定。见 report.json、compare.mp4、elder.mp4 和
+actions.png。小满薄底座切除、受限回投是独立可选项。四次技术复测均需
+人工评审，无眨眼。小满眼睛偏暗、银围巾原始眼周纹理、裙摆及上臂仍有缺陷。
+保留原资产与旧试验，未切换默认路线，定时任务继续关闭。
+
+## rest-blink-01
+
+手动批次 .local/runs/rest-blink-01。CLI 和 MCP 增加可选 surface_blink，
+保留上批已绑定网格与原贴图，增加一条 Blink 形变。看 blink-6.mp4、
+same-frame.png、actions.mp4 和 report.json。小满与银围巾两角度各三帧
+睁眼回归与上批像素相同。四例 121 帧技术检查见 PROGRESS。飞行员和园丁
+闭眼仍有明显残影与眉毛形变，不采纳为通用默认。银围巾裙腿连体，平滑和
+保体积两组实验否决。无独立眼球控制，视觉未验收，自动化仍关闭。
+
+## likeness-review-01
+
+用户否决 rest-blink-01 整体效果。该批次仅作失败对照，不作为美术基线。
+见 .local/runs/likeness-review-01/calibrated.png、surface.png、fill.png。
+小满静态材质、眼形与原画已有差距，闭眼压缩另有缺陷。未替换资产或更改
+默认路径。后续先看静态同机位和侧面，保留原画为目标。
+
+## mazat-local-01
+
+已本地跑通 Mazat 1.4.1 原生模板、三种参数变体、表情、裙装检查和 Blender
+重载，见 .local/runs/mazat-local-01/report.json 与 comparison.mp4。
+连衣裙深蹲 19/38 帧报警，短发开衫版与小满有明显造型差距。只保留研究
+对照，未采用为默认，未替换原资产。用户视觉验收待定。
+
+## avatar-audit-01
+
+CLI/MCP 已增加局部眨眼位移检查和 Mazat 裙面检测。实验性 preview 可从
+单裙装动作 GLB 烘焙独立的修正副本。小满动作重定向到棕发 Mazat 模板，
+121 个采样点中 19 个警告降到 0。477 个独立压力姿态仍有 4 个拒收。
+见 .local/runs/avatar-audit-01/report.json、result/review.mp4、
+result/candidate.blend 和 stress-review/frames。旧小满单图集返回 incomplete。
+没有恢复自动化、替换模型、启用默认修正或确认美术通过。

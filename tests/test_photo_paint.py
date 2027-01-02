@@ -26,3 +26,18 @@ def test_texture_projection_preserves_unobserved_colours():
     assert (weight>.9).any()
     assert np.array_equal(painted[weight==0],texture[weight==0])
     assert painted[weight>.9][:,0].mean()>230
+
+
+def test_guarded_reduces_spills_and_preserves_alpha():
+    import numpy as np
+
+    from openfigura.backends.guarded_projection import guard_projection
+
+    src = np.array([[[10, 10, 10, 255], [10, 10, 10, 222], [190, 160, 160, 0]]], dtype="u1")
+    ref = np.array([[[236, 148, 118], [80, 80, 80], [190, 160, 160]]], dtype="u1")
+    out, gain = guard_projection(src, ref)
+    assert out[0, 0, 0] < 20 and out[0, 1, 0] > 60
+    assert gain[0, 0] < gain[0, 1]
+    assert np.array_equal(out[..., 3], src[..., 3])
+    assert np.array_equal(out[0, 2], src[0, 2])
+    assert np.array_equal(guard_projection(src[..., :3], ref)[0], out[..., :3])

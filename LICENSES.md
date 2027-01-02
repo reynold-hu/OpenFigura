@@ -122,3 +122,10 @@ SciPy and Numba (BSD family). Tested with manifold3d 4.0.0 and Numba 0.68.1.
 The interpreter, LLVM runtime and wheels carry their own notices. No new
 third-party source, donor characters, pretrained weights or artwork included.
 The existing image-to-3dlab rasterizer retains its upstream notice.
+
+### Avatar diagnostics
+
+The [Mazat subset](src/openfigura/_vendor/mazat/SOURCE.json) contains MIT
+code by Maravilla Labs LLC. The [license](src/openfigura/_vendor/mazat/LICENSE)
+travels with it. The optional Node modules are separately installed.
+No upstream avatar, animation library, editor, or Charakuru code is included.

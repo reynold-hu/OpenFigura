@@ -59,3 +59,56 @@ skin_limits 投影器的变量是骨骼权重，无法限制闭眼形变目标�
 一轴位移的线性关系，限制有向面积与边长变化。libigl 的边界参数化需要
 明确的对应环，当前扫描网格没有这种对应关系。本批未迁入新第三方源码、
 模型或权重。没有将两层表面标记为焊接完成。
+
+## eye-surface-02
+
+- [Robust Laplacians](https://github.com/nmwsharp/robust-laplacians-py/tree/668a4ff0174682c7c2c3be957c45e2fdb0e68589)
+  (MIT, Nicholas Sharp). The optional offline tool calls the 1.1.0 wheel's
+  mesh_laplacian directly. SciPy handles the sparse solve and interpolation.
+- [MeshMonk](https://github.com/jsnyde0/meshmonk/tree/0dca056f76cdc022a78932e430b2239cb15c55a4)
+  (Apache-2.0, keep LICENSE and NOTICE), wheel 0.3.0. Local nonrigid fit
+  study only. ICT-FaceKit at the revision above supplied three MIT OBJ
+  files via git show from FaceXModel (generic_neutral_mesh, eyeBlink_L
+  and eyeBlink_R). libigl 2.6.3 Python wheels read the triangles and
+  boundary loops and provided the comparison cotangent operators.
+  Unconstrained registration changed aperture proportions. The resulting
+  vertices and expression deltas are excluded from the preview.
+- Blender 5.2.2 bundled Rigify face.skin_eye, GPL-2.0-or-later.
+  Tested the generated control constraints in separate Blender processes.
+  Per-control radii did not guarantee matching upper/lower contact points.
+  The shipping preview uses the original shape keys and common closure.
+  No third-party source, assets, environment or weights were copied to git.
+  Recover the two new upstream checkouts under Desktop/Local/Opensource
+  at the linked revisions. See PROGRESS for the local comparison batch.
+
+## rest-blink-01
+
+The ICT / MeshMonk trial above changed the open aperture, and the Rigify
+trial expects separate lid margins. Neither provides compatible point IDs
+for the painted, single-surface Pixal mesh. For a reversible control, reuse
+character_eyes.locate (including the vendored photo_paint rasterizer),
+character_finish.streams and existing GLB packing and Blender checks.
+Limit the new experiment to mapping these measurements to a local morph
+on the same mesh. This tests a painted blink, not globe motion. No new
+third-party assets or license changes.
+
+## avatar-audit-01
+
+Mazat 1.4.1 at 9b1d42a93d1ac96f98878bb40704cdbf3b2e0862
+([source](https://github.com/maravillalabs/mazat/tree/9b1d42a93d1ac96f98878bb40704cdbf3b2e0862),
+MIT). The existing shirt-model import opens the author's local library on
+module load. The upstream skirt runner loads saved motion samples and needs
+VRMC_vrm, which the baked GLB does not retain. Extract the scorer, primitive
+readers, skinning and visible intersection utilities and supply task motion
+or evaluated joint matrices. Preserve upstream thresholds and the original
+author notice. The project GLB readers reject sparse deltas while the real
+Blink accessor is sparse. Extend the prior local measurement trial for
+those streams and material-specific reporting. Do not ship characters,
+artwork, weights, motion libraries or an editor.
+
+Mazat src/skirt-fit.js applies static weights. The local static trial introduced
+four new running intersections. Keep sharing, writeWeights and warp.js smooth
+from the pinned sources. Limit the added experiment to weighting the front
+by concurrent hip flexion and expressing its displacement as linear blend
+shape keys. Run the same scorer before and after serialization. Reject any
+per-key regression. No persistent weight changes.

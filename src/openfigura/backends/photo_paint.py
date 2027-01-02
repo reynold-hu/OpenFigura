@@ -37,8 +37,8 @@ class PhotoPaintBackend:
         refs, scale = pp.load_views(views)
         if not math.isfinite(scale) or scale <= 0:
             raise ValueError('mesh_scale must be finite and positive')
-        if tone not in ("raw", "local", "portrait") or (tone != "raw" and mask is None):
-            raise ValueError("Use raw tone or local/portrait tone with an ROI mask")
+        if tone not in ("raw", "local", "portrait", "guarded") or (tone in ("local", "portrait") and mask is None):
+            raise ValueError("Use raw/guarded tone or local/portrait tone with an ROI mask")
         if tone == "portrait" and (len(refs) != 1 or portrait_source is None):
             raise ValueError("Portrait requires one calibrated view and portrait_source")
         corrections = []
@@ -75,6 +75,10 @@ class PhotoPaintBackend:
             corrections[0]["portrait"] = enhance(
                 portrait_source, views / frame["file_path"], refs[0], masked[0],
                 positions, uvs, faces, texture, scale, painted, weight)
+        if tone == "guarded":
+            from openfigura.backends.guarded_projection import guard_projection
+            painted, gain = guard_projection(texture, painted)
+            weight = weight * gain
         painted=np.rint(texture.astype(float)*(1-strength)+painted.astype(float)*strength).astype('uint8')
         result=pp.replace_base_colour(original,pp.encode_png(painted))
         newdoc,newbin=pp._split_glb(result)

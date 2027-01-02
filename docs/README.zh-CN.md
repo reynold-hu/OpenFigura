@@ -2,7 +2,7 @@
 
 [English](../README.md) · [接入示例](agent-integration.md) · [Skill](../skills/openfigura/SKILL.md) · [操作手册](usage.md)
 
-你在自己的 Agent 里说清需求，OpenFigura 在本机调用生成后端和 Blender，返回模型、渲染图、检查结果和任务记录。项目提供 45 个 MCP 工具和对应的 CLI 命令。无需安装独立 IDE，也无需绑定特定大模型。
+你在自己的 Agent 里说清需求，OpenFigura 在本机调用生成后端和 Blender，返回模型、渲染图、检查结果和任务记录。项目提供 46 个 MCP 工具和对应的 CLI 命令。无需安装独立 IDE，也无需绑定特定大模型。
 
 ## 先看一次真实的修复
 
@@ -54,5 +54,7 @@ Windows PowerShell 下，创建和激活环境分别用 `py -3.12 -m venv .venv`
 四个模型均通过 Godot 复导入，19 根骨骼、5 秒动画。检测仅覆盖 11 组区域，无法证明所有部位或帧间都安全。更多见[测试范围](fullbody-preview.md)和[验证记录](PROGRESS.md)。
 
 核心代码采用 [AGPL-3.0-only](../LICENSE)。外部算法、权重与资产另有[许可条件](../LICENSES.md)。
+
+[角色检查](avatar-audit.md) 可按材质测量闭眼位移，检查 Mazat 裙装翻面与穿插，并单独导出实验性动作修正副本。
 
 [材质检查](material-probe.md) 可以读取 GLB 材质参数，选装 DMS46 后能比较正侧视图的材质预测。工具不会依据像素分类自动修改蒙皮或物理属性。

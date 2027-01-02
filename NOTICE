@@ -14,3 +14,7 @@ backends, model weights and tools invoked at runtime (for example
 pixal3d.cpp, TRELLIS.2, DINOv3-derived weights, Blender) carry their own
 licenses; OpenFigura records which ones were actually used in each task's
 provenance ledger but grants you no rights in them.
+
+Portions of the local avatar diagnostics are adapted from Mazat 1.4.1,
+Copyright (c) 2026 Maravilla Labs LLC, MIT. See
+src/openfigura/_vendor/mazat/LICENSE and SOURCE.json.

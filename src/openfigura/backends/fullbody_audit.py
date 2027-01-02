@@ -139,6 +139,36 @@ def eye_test(scene):
     return counts
 
 
+# Surface blink uses the existing skin. Compare the actual deformed patch
+# against all nearby triangles including hair and brow. UV splits at one
+# rest point count as adjacent, never weld points that merely approach.
+blink = m.shape_keys.key_blocks.get("Blink") if m.shape_keys else None
+if blink is not None:
+    target = np.empty_like(rest)
+    blink.data.foreach_get("co",target.ravel())
+    moving = (target != rest).any(1)
+    if not moving.any() or not np.isfinite(target).all():
+        raise ValueError("Empty surface blink")
+    active = moving[tri].any(1)
+    _, point_ids = np.unique(rest,axis=0,return_inverse=True)
+    welded = point_ids.ravel()[tri]
+
+
+def blink_contacts(v):
+    moving_points = v[moving]
+    low, high = moving_points.min(0), moving_points.max(0)
+    keep = np.ones(len(tri),bool)
+    for axis in range(3):
+        selected = np.flatnonzero(keep)
+        values = v[tri[selected],axis]
+        keep[selected] = (values.min(1)<=high[axis]) & (values.max(1)>=low[axis])
+    idx, remap = np.unique(tri[keep],return_inverse=True)
+    tree = BVHTree.FromPolygons(v[idx].tolist(),remap.reshape(-1,3).tolist(),all_triangles=True)
+    local, changed = welded[keep], active[keep]
+    return sum(1 for a,b in tree.overlap(tree)
+               if a<b and (changed[a] or changed[b]) and not set(local[a]).intersection(local[b]))
+
+
 has_eyes = any(obj.name.startswith(("Eye.","UpperLid.","LowerLid.")) for obj in scene.objects)
 rows=[]
 for frame in range(121):
@@ -162,6 +192,8 @@ for frame in range(121):
         rows[-1]['eye_contacts']=eye_test(scene) if has_eyes else {}
         if has_eyes and frame in closed_frames:
             rows[-1]["lid_gap_ratio"] = closure_gaps(scene)
+    if blink is not None:
+        rows[-1].update(blink_weight=float(blink.value), blink_intersections=blink_contacts(v))
     if frame%10==0:print(frame,counts,rows[-1]['doubled_edges'],flush=True)
 summary=dict(samples=len(rows),pairs=len(pairs),triangles={k:len(v) for k,v in faces.items()},
     tested_triangles=sum(map(len,faces.values())),total_triangles=len(tri),
@@ -177,5 +209,14 @@ if frozen:
         summary["closure_samples"] = len(gaps)
         summary["max_lid_gap_ratio"] = max(gaps)
     summary['baseline_triangles']={k:len(v) for k,v in frozen.items()}
+if blink is not None:
+    weights = np.array([r["blink_weight"] for r in rows])
+    expected = np.zeros(121)
+    for start in (23,63,98):
+        expected[start-2:start+7] = (0,.45,1,1,1,.78,.41,.13,0)
+    summary.update(blink_samples=len(rows),
+        blink_closed_samples=sum(bool(abs(w-1)<1e-5) for w in weights),
+        blink_restored=bool(np.allclose(weights,expected,atol=1e-6)),
+        blink_intersection_frames=sum(bool(r["blink_intersections"]) for r in rows))
 (out/'audit.json').write_text(json.dumps(dict(summary=summary,frames=rows),indent=2))
 if max(summary['rest'],summary['loop'])>1e-5:raise ValueError('Rest mismatch')

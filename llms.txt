@@ -8,6 +8,7 @@
 - [Portable Skill](skills/openfigura/SKILL.md)
 - [Connect a client and hand off a task](docs/agent-integration.md)
 - [Runnable MCP dry run](examples/agent_preview.py)
+- [Blink and skirt audit with optional corrective preview](docs/avatar-audit.md)
 - [Installation and CLI manual](docs/usage.md)
 
 Discover tools via tools/list or openfigura --help. Run figura_preflight

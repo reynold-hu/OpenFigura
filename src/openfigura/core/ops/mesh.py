@@ -17,8 +17,8 @@ def refine_texture(task: Task, views_dir: Path, roi_mask: Path | None = None,
                    strength: float = 1.0, tone: str = "raw",
                    portrait_source: Path | None = None) -> dict:
     """Preserve original; emit a source-projected, independently reviewable candidate."""
-    if tone not in ("raw", "local", "portrait"):
-        raise ValueError("Expected raw, local or portrait tone")
+    if tone not in ("raw", "local", "portrait", "guarded"):
+        raise ValueError("Expected raw, guarded, local or portrait tone")
     if (portrait_source is not None) != (tone == "portrait"):
         raise ValueError("portrait_source is required exclusively for portrait mode")
     if portrait_source is not None and not portrait_source.is_file():

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 
+from openfigura.core.ops.avatar import avatar_audit
 from openfigura.core.ops.fullbody import fullbody
 from openfigura.core.ops.cloth import cloth_repair
 from openfigura.core.ops.repair import skin_repair
@@ -132,6 +133,7 @@ __all__ = [
     "fullbody",
     "cloth_repair",
     "skin_repair",
+    "avatar_audit",
     "material_probe",
     "material_plan",
     "new_task",

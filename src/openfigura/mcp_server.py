@@ -29,6 +29,13 @@ def build():
 
     app = _Server("openfigura")
 
+    @app.tool(description="Measure per-material blink deltas and Mazat skirt deformation. "
+              "Use task artifact filenames for GLB/VRM and optional normalized VRM pose JSON. "
+              "preview=true tries a separate corrective on a baked single-skirt GLB. Review both statuses.")
+    def figura_avatar_audit(task_root: str, artifact: str = "model.glb", motion: str | None = None,
+                            preview: bool = False) -> dict:
+        return engine.avatar_audit(Task.open(Path(task_root)), artifact, motion, preview)
+
     @app.tool(description="Inspect GLB PBR factors and maps. vision=true renders front and side for optional DMS46. "
               "Advisory image labels never authorize physics changes.")
     def figura_material_probe(task_root: str, artifact: str = "model.glb", vision: bool = False,
@@ -36,9 +43,12 @@ def build():
         return engine.material_probe(Task.open(Path(task_root)), artifact, vision, facing)
 
     @app.tool(description="Experimental full-body skin and motion for an upright Pixal GLB. "
-              "Use profile armor for armored bipeds or humanoid for people. Use finish=true on humans for topology repair and skin limits. Blinking eyes require a linked original image. Inspect finish.eye_mode. Returns sampled collision and stretch diagnostics.")
-    def figura_fullbody(task_root: str, artifact: str = "model.glb", profile: str = "humanoid", finish: bool = False) -> dict:
-        return engine.fullbody(Task.open(Path(task_root)), artifact, profile, finish=finish)
+              "Use profile armor for armored bipeds or humanoid for people. Use finish=true on humans for topology repair and skin limits. Set preserve_face=true with finish=true to skip eye and socket reconstruction (no gaze). Add surface_blink=true for a reversible painted blink. With finish=true, trim_support=true can remove a thin shared base and flatten soles. Blinking eyes require a linked original image. Inspect finish.eye_mode. Returns sampled collision and stretch diagnostics.")
+    def figura_fullbody(task_root: str, artifact: str = "model.glb", profile: str = "humanoid", finish: bool = False,
+                        preserve_face: bool = False, trim_support: bool = False,
+                        surface_blink: bool = False) -> dict:
+        return engine.fullbody(Task.open(Path(task_root)), artifact, profile, finish=finish, preserve_face=preserve_face,
+                               trim_support=trim_support, surface_blink=surface_blink)
 
     @app.tool(description="Bake garment corrections on a copy of a task .blend and audit every frame. "
               "Provide distinct mesh object names. Rejected results are diagnostic only.")
@@ -198,7 +208,7 @@ def build():
                                output=output, head_fraction=head_fraction, expand=expand)
 
     @app.tool(description="[experimental] Project calibrated RGBA reference pixels onto BaseColor. "
-              "Use tone=local with a face ROI mask to balance colour and soften seams. Writes a copy. "
+              "Use tone=guarded to reduce colour spills on dark contours. Use tone=local with a face ROI mask to balance colour and soften seams. Writes a copy. "
               "For tone=portrait provide the face mask and the same higher-resolution photo in portrait_source. "
               "Does not fix geometry or recover physically correct albedo.")
     def figura_refine_texture(task_root: str, views_dir: str,

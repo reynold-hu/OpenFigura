@@ -1,0 +1,30 @@
+{
+  "upstream": "https://github.com/maravillalabs/mazat",
+  "commit": "9b1d42a93d1ac96f98878bb40704cdbf3b2e0862",
+  "version": "1.4.1",
+  "license": "MIT",
+  "copyright": "2026 Maravilla Labs LLC",
+  "source_sha256": {
+    "LICENSE": "dbcb729afaf23267f316494be9391be8dce50e223746ed7a81d0ca85a78515c4",
+    "src/fit.js": "2bd412c9bb255947490b3a562438051d61f735b990f8084f524a4cd4259d848f",
+    "src/sculpt.js": "d074281704165a2d03bd8dbd0de13273cd7a09c42e9d6300e49266884d7a42c7",
+    "src/compose.js": "7ec0fb36695209764d2ea2b501781abad6368a1300d7568f3dbaa773a7a6274f",
+    "tools/skirt-poses.mjs": "e321c030e0b604573981b5f4f0f30ac745a6837c94e0f04bb4e347e669bee550",
+    "tools/shirt-poses.mjs": "4fd9ed429153be331688ed129bd129a7316bd5b387acefbaa98d2516a7643e4b",
+    "tools/test-skirts.mjs": "ec6cd56a16ec8515c78091a2393c47b1182dfb5b8d55f815cf89b51f8416ba8e",
+    "src/skirt-fit.js": "ccbbc2117507d7c8313263568f09c199e56adf1ff340c17b873022c591be673c",
+    "src/detailed/fit/warp.js": "71f8c048c4e8f2558ac0a1420862b12cea4720279bc603defe68f80b3d5d7229"
+  },
+  "retained_sha256": {
+    "LICENSE": "dbcb729afaf23267f316494be9391be8dce50e223746ed7a81d0ca85a78515c4",
+    "scorer.mjs": "d1f6dd0281b1d226b82336f839f50a0912360866e0ca61c48846f3be49e14ff0",
+    "weights.mjs": "e2a23ae618552260b708a8ad08d48ce660bff575c5de17b60f0cbcae4374289e"
+  },
+  "changes": [
+    "scorer.mjs extracts stream, bindMatrices, imageAt, pose matrices, surface intersection and skirt scoring. Use caller-provided dependencies, document and optional baked transforms instead of loading the author's library.",
+    "Validate streams, PNG size, hierarchy and sample coverage. Select the requested garment. Apply dense Body position deltas before skinning. Keep bind-area reference and original limits.",
+    "weights.mjs retains sharing and writeWeights from skirt-fit.js and clamp, sat and smooth from detailed/fit/warp.js. The Python adapter uses the dressPattern labels.",
+    "Removed catalog, UI, model IO, generic shirt branches and motion/test loaders. No character, motion or third-party runtime assets shipped."
+  ],
+  "recovery": "Restore source paths from pinned commit or .local/runs/avatar-audit-01/removed/ (src/detailed/fit/warp.js archived as warp.js)."
+}

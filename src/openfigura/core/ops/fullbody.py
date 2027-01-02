@@ -44,13 +44,48 @@ def eye_reference(task, model_digest):
     return None
 
 
+def blink_reference(task, digest):
+    """A guarded projection changes only colour, so follow its parent mesh."""
+    reference = eye_reference(task, digest)
+    if reference is not None:
+        return reference
+    for e in task.entries:
+        if (
+            e.get("step") == "refine_texture"
+            and e.get("status") == "pass"
+            and e.get("tone") == "guarded"
+            and e.get("output_sha256") == digest
+            and e.get("geometry_unchanged") is True
+            and e.get("non_basecolor_buffers_identical") is True
+        ):
+            parent = task.artifact("model.glb")
+            if (
+                parent.is_file()
+                and not parent.is_symlink()
+                and sha256_file(parent) == e.get("input_sha256")
+            ):
+                reference = eye_reference(task, e["input_sha256"])
+                if reference is not None:
+                    return reference
+    raise ValueError("Surface blink needs a ledger-linked original image")
+
+
 def fullbody(
     task: Task,
     artifact: str = "model.glb",
     profile: str = "humanoid",
     *,
     finish: bool = False,
+    preserve_face: bool = False,
+    trim_support: bool = False,
+    surface_blink: bool = False,
 ) -> dict:
+    if type(surface_blink) is not bool or (surface_blink and not preserve_face):
+        raise ValueError("surface_blink requires finish=True and preserve_face=True")
+    if type(trim_support) is not bool or (trim_support and not finish):
+        raise ValueError("trim_support requires finish=True")
+    if type(preserve_face) is not bool or (preserve_face and not finish):
+        raise ValueError("preserve_face requires finish=True")
     if type(finish) is not bool or (finish and profile != "humanoid"):
         raise ValueError("Character finishing requires the humanoid profile")
     if profile not in ("humanoid", "armor"):
@@ -76,6 +111,9 @@ def fullbody(
     start = time.monotonic()
     result = {
         "profile": profile,
+        "preserve_face": preserve_face,
+        "trim_support": trim_support,
+        "surface_blink": surface_blink,
         "status": "fail",
         "visual_approval": "pending",
         "directory": str(out.relative_to(task.root)),
@@ -89,7 +127,11 @@ def fullbody(
         if not blender:
             raise FileNotFoundError("Blender not on PATH")
         result["solver_sha256"] = sha256_file(Path(solver.__file__))
-        reference = eye_reference(task, result["source_sha256"]) if finish else None
+        reference = None
+        if surface_blink:
+            reference = blink_reference(task, result["source_sha256"])
+        elif finish and not preserve_face:
+            reference = eye_reference(task, result["source_sha256"])
         if reference:
             result["eye_reference_sha256"] = sha256_file(reference)
         baseline = out / ("base.glb" if finish else "motion.glb")
@@ -114,9 +156,23 @@ def fullbody(
                     socket_shading,
                 )
             }
+            if surface_blink:
+                for name in ("surface_blink.py", "blink_contact.py"):
+                    result["finish_workers"][name] = sha256_file(worker.with_name(name))
             result["finish"] = character_finish.finish(
-                baseline, out / "motion.glb", result["binding"]["profile"], reference
+                baseline,
+                out / "motion.glb",
+                result["binding"]["profile"],
+                None if preserve_face else reference,
+                trim_support=trim_support,
+                blink_reference=reference if surface_blink else None,
+                blender=blender,
             )
+            if preserve_face and (
+                result["finish"].get("eye_mode") != "preserve"
+                or result["finish"].get("eyes") != []
+            ):
+                raise ValueError("Unexpected eye reconstruction in preserve_face mode")
             if reference and sha256_file(reference) != result["eye_reference_sha256"]:
                 raise ValueError("Eye reference changed during finishing")
             result["labels_sha256"] = sha256_file(out / "labels.npz")
@@ -153,6 +209,18 @@ def fullbody(
             finish=finish,
             eyes=bool(result.get("finish", {}).get("eyes")),
         )
+        if surface_blink:
+            info = result["finish"].get("surface_blink", {})
+            if (
+                type(info.get("contact_pairs_after")) is not int
+                or type(check.get("blink_intersection_frames")) is not int
+                or check.get("blink_samples") != 121
+                or check.get("blink_closed_samples") != 9
+                or check.get("blink_restored") is not True
+            ):
+                raise ValueError("Incomplete surface blink audit")
+            if info["contact_pairs_after"] or check["blink_intersection_frames"]:
+                result["reasons"].append("surface_blink_intersections")
         result["status"] = "rejected" if result["reasons"] else "needs_review"
     except (
         ImportError,

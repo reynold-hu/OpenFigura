@@ -436,3 +436,117 @@ opposite_margin_contacts. Inspect both side lights and frame 72.
 A local pass cannot certify the entire body, subframes or other clips.
 The output is an experimental Blender scene. The source GLB stays intact.
 The fullbody CLI/MCP does not automatically promote the scene to an export.
+
+### Optional surface refinement for connected lids
+
+Run on a trusted local output of orbital_retopology.py. Keep its original
+manifest, motion.blend, L/R JSON and NPZ together. Use a new directory.
+Blender must be on PATH. The solver can use a separate CPU environment.
+
+```sh
+uv venv --python 3.12 "$RUN/env"
+uv pip install --python "$RUN/env/bin/python" numpy scipy robust-laplacian==1.1.0
+"$RUN/env/bin/python" tools/body_first/orbital_surface.py "$OUT" "$RUN/refined"
+```
+
+The tool extracts three shape keys and five rings of neighboring scan
+geometry. It fits local depth with a robust Laplace operator, limits
+eyelid strain and pairs the margins at closure. For tall apertures it
+also smooths the projected contour by arc length, with fixed corners.
+Eye objects, the scan outside the patch and skin texture are not edited.
+The body receives a local split normal correction. Inspect the gray mesh
+as well as both lighting directions. A smoother lid can lose thickness.
+
+The independent audit runs after saving and reopening the candidate.
+Read surface.json, orbital-audit.json and the stage logs. Only needs_review
+candidates have passed the sampled local checks. A failed or rejected
+directory may contain a scene for diagnosis. Never auto-promote it.
+Span ratios compare open lid width and height to the input scene, not
+the original photograph. This preview does not install a Rigify rig or
+replace the CLI, MCP, GLB or game export.
+
+#### Reference-guided transition, optional
+
+For an experimental second pass over the same connected input, supply
+the original fullbody result and its exact ledger-bound reference image.
+The source directory is the output of orbital_retopology.py, not a
+previous surface output. The reference mode needs Pillow in the solver
+environment.
+
+```sh
+uv pip install --python "$RUN/env/bin/python" Pillow
+"$RUN/env/bin/python" tools/body_first/orbital_surface.py "$OUT" "$RUN/transition" \
+  --reference "$RECORD" "$REFERENCE_IMAGE"
+```
+
+This option also changes supporting skin, nearby internal layers and
+local color attributes. A common depth field extends over the welded
+rim to reduce crossing between thin layers. The canthi are anchored and
+a small roll is added at the free lid. The motion and image digests must
+match the input manifest. On tall eyes the tool samples outer lash ink
+from the original eye component. Other shapes sample skin contrast below
+and beside the eye. Color samples follow the open mesh. No new textures
+or globe transforms are generated. Compare light from both sides and
+watch the blink for changes to eye shape, brow relief or eye bags.
+A passing collision audit cannot establish visual similarity.
+
+## Compare body motion without replacing the eyes
+
+Run these on a fresh task copy with the original Pixal model. Keep the first
+result as a control. Optional support trimming is appropriate only after
+checking the side view for an unwanted web under both feet.
+
+    openfigura fullbody TASK --finish --preserve-face
+    openfigura fullbody TASK --finish --preserve-face --trim-support
+
+In MCP use figura_fullbody with finish=true, preserve_face=true and optionally
+trim_support=true. The switches default to false. preserve_face bypasses the
+linked source and skips sockets, lashes, eyeballs, lid motion and cheek
+detailing. The character retains its painted expression, including existing
+defects. General mesh repair still runs. Neither the vertex order nor every
+point on the face is guaranteed to stay identical. A null eye collision
+count indicates no independent eyes to test.
+
+trim_support looks for a low central bridge with broad foot sections on both
+sides and selects a plane between existing vertex heights. It can flatten
+soles and discard intentional detail. Check finish.support_cut_height in
+units of model height. A null value leaves the standard finishing path
+in place, which can still cut a narrow gap between the feet.
+
+For a separate colour trial use a calibrated reference from the same model.
+
+    openfigura refine-texture TASK --views-dir MODEL.svviews --tone guarded
+    openfigura fullbody TASK --artifact model-refined.glb --finish --preserve-face --trim-support
+
+MCP figura_refine_texture accepts tone="guarded". This option attenuates
+large colour changes on dark contours using the source and atlas RGB.
+The trust map includes that attenuation. Highlights and shadows can still
+be baked into colour. Inspect the profile, hair, lashes and trim against the
+control. For existing refined tasks use a fresh copy of the original task.
+
+## Add a reversible blink to a painted face
+
+For an upright human with two visible dark eye contours and an original
+image linked by the task ledger, try this separate preview.
+
+    openfigura fullbody TASK --artifact model-refined.glb --finish --preserve-face --surface-blink
+
+Use model.glb for the original Pixal output. For MCP use figura_fullbody
+with finish, preserve_face and surface_blink all true. Keep trim_support
+independent. The default remains off. The linked input is mandatory for
+this mode. A guarded refinement must still have its verified parent GLB.
+
+This mode leaves finish.eye_mode at preserve. It adds one Blink morph to
+the finished mesh, using the original texture and its painted lashes.
+The original surfaces compress around a curved line. This is useful at
+game camera distances. There is no independent eyeball, gaze or anatomical
+lid contact. A high morph weight can compress the iris into a dark line,
+move the brow or pull a raised lash. Review the front and profile at
+frames 21–29, 61–69 and 96–104. Weight zero restores the finished base.
+
+Inspect finish.surface_blink and audit.blink_intersection_frames.
+Blender checks nonadjacent triangles touching the moving patch against
+nearby geometry on each of 121 integer frames. The separate precheck also
+samples intermediate morph weights. Neither covers all subframes. The nine
+closed samples count weight 1, without claiming visual closure. Any detected
+intersection rejects the candidate. A successful command still needs review.
